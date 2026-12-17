@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Conversation manager",
+    "description": "Organize conversations into main and side branches, add assistant answers as decisions with optional notes, create memory-carrying sessions, and manually compact context.",
+    "detail": "docs/DETAIL.md"
+  }
+}
