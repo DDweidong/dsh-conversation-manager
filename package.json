@@ -1,7 +1,7 @@
 {
   "name": "@ddweidong/dsh-conversation-manager",
-  "version": "0.1.0",
-  "description": "把会话整理成主线与旁支，将 AI 回答添加为带可选备注的决策，创建继承所选上下文的记忆会话，并手动压缩上下文。",
+  "version": "0.2.0",
+  "description": "把会话整理成主线与旁支，将 AI 回答添加为带可选备注的决策，创建继承所选上下文的记忆会话，并手动压缩上下文、保留最近 N 轮。",
   "license": "MIT",
   "author": "DDweidong (https://github.com/DDweidong)",
   "repository": {
@@ -19,7 +19,9 @@
     "dsh-plugin",
     "conversation",
     "session",
-    "memory"
+    "memory",
+    "compaction",
+    "agent-preset"
   ],
   "publishConfig": {
     "access": "public"
@@ -29,6 +31,7 @@
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
+    "./compaction": "./compaction.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
@@ -36,15 +39,60 @@
   "files": [
     "index.js",
     "client.js",
+    "compaction.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
     "icon.svg",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
     "dsh": "^0.3.0-rc.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.6"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-agent-preset": "*",
+    "@deepseek-ai/dsh-brand": "*",
+    "@deepseek-ai/dsh-compaction": "*",
+    "@deepseek-ai/dsh-home-paths": "*",
+    "@deepseek-ai/dsh-llm": "*",
+    "@deepseek-ai/dsh-session": "*",
+    "@deepseek-ai/dsh-util-values": "*",
+    "@deepseek-ai/schemastery": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-agent-preset": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-brand": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-compaction": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-home-paths": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-session": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-util-values": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
   },
   "dsh": {
     "bundle": {

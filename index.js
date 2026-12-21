@@ -24,6 +24,10 @@ export const PROJECTION_KEY = 'conversationManager'
 /** Maximum number of recent messages carried into a handoff. */
 export const MAX_HANDOFF_MESSAGES = 24
 
+/** Agent preset that loads the tunable compaction backend from this package. */
+const TUNABLE_COMPACTION_PRESET_ID = 'standard-compaction'
+const TUNABLE_COMPACTION_PRESET_NAME = '标准模式（可调压缩）'
+
 /** Longest text kept for one message or decision inside a generated handoff. */
 const HANDOFF_ENTRY_LIMIT = 2000
 
@@ -410,6 +414,16 @@ function currentWorkspace(ctx, agent) {
   }
 }
 
+function sessionIsArchived(ctx, sessionId) {
+  const registry = service(ctx, 'workspaceRegistry')
+  if (!registry) return false
+  try {
+    return Array.isArray(registry.archivedSessionIds) && registry.archivedSessionIds.includes(sessionId)
+  } catch {
+    return false
+  }
+}
+
 function currentWorkingDirectory(ctx, agent) {
   const workingDirectory = service(ctx, 'workingDirectory')
   if (workingDirectory && typeof workingDirectory.get === 'function') {
@@ -564,18 +578,68 @@ export async function apply(ctx) {
       alreadyPresent = false
     }
     if (alreadyPresent) return success('Decision is already present in the main conversation.')
+    if (sessionIsArchived(ctx, parentId)) {
+      return failure('The main conversation is archived. Unarchive it before adopting a decision.')
+    }
     parent.inject(makeDecisionMessage(normalized, note, true))
     return success('Decision adopted into the main conversation.')
   })
 
-  register('cm-compact', 'Conversation Manager: compact this conversation now', async ({ agent, signal, commandId }) => {
+  register('cm-compaction-policy', 'Conversation Manager: read this session’s retained-turn compaction policy', async ({ agent }) => {
+    const compaction = agentService(ctx, agent, 'compaction')
+    const supported = Boolean(
+      compaction
+      && typeof compaction.getRetentionTurns === 'function'
+      && typeof compaction.setRetentionTurns === 'function',
+    )
+    let turns = null
+    if (supported) {
+      try {
+        const value = await compaction.getRetentionTurns(agent.session.id)
+        if (Number.isSafeInteger(value) && value >= 1) turns = value
+      } catch {
+        // An unreadable policy behaves as unset.
+      }
+    }
+    return success(JSON.stringify({ supported, turns }))
+  })
+
+  register('cm-compact', 'Conversation Manager: compact this conversation now, optionally keeping the latest N turns', async ({ agent, rawInput, signal, commandId }) => {
+    const input = parseInput(rawInput)
+    let requestedTurns
+    if (Object.prototype.hasOwnProperty.call(input, 'turns')) {
+      const value = Number(input.turns)
+      if (!Number.isSafeInteger(value) || value < 1) {
+        return failure('Keep-recent turns must be a positive integer.')
+      }
+      requestedTurns = value
+    }
     const compaction = agentService(ctx, agent, 'compaction')
     if (!compaction || typeof compaction.compactNow !== 'function') {
       return failure('Compaction is unavailable in this composition.')
     }
+    if (requestedTurns !== undefined) {
+      if (typeof compaction.setRetentionTurns !== 'function') {
+        return failure(
+          `Retained-turn compaction is unavailable in this session. Start a new session with the “${TUNABLE_COMPACTION_PRESET_NAME}” preset (id: ${TUNABLE_COMPACTION_PRESET_ID}).`,
+        )
+      }
+      await compaction.setRetentionTurns(agent.session.id, requestedTurns)
+    }
     try {
       const result = await compaction.compactNow(agent, signal, commandId)
-      if (result === null) return success(JSON.stringify({ status: 'empty' }))
+      if (result === null) {
+        let status = 'empty'
+        if (requestedTurns !== undefined && typeof compaction.inspectManualRetention === 'function') {
+          try {
+            const inspection = await compaction.inspectManualRetention(agent.session, requestedTurns)
+            if (inspection === 'retained-only') status = inspection
+          } catch {
+            // Keep the generic result when the backend cannot classify.
+          }
+        }
+        return success(JSON.stringify({ status }))
+      }
       return success(JSON.stringify({
         status: 'compacted',
         items: result.shadowedSeqs.length,
@@ -678,4 +742,5 @@ export async function apply(ctx) {
     target.inject(makeMessage(HANDOFF_SOURCE, text))
     return success(created.sessionId)
   })
+
 }

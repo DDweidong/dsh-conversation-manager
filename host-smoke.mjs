@@ -10,11 +10,32 @@ const commands = new Map()
 const fakeState = new Map()
 const agents = new Map()
 const injected = []
+const retentionTurns = new Map()
+let compactionSupportsPolicy = true
+let compactResult = { shadowedSeqs: [1, 2], shadowedTokenCount: 42 }
+let inspectRetentionResult = 'compactable'
 const compactionService = {
   async compactNow(agent) {
     compactCalls++
     assert.equal(agent.id, 'main-1')
-    return { shadowedSeqs: [1, 2], shadowedTokenCount: 42 }
+    return compactResult
+  },
+  getRetentionTurns(sessionId) {
+    return retentionTurns.get(sessionId)
+  },
+  setRetentionTurns(sessionId, turns) {
+    retentionTurns.set(sessionId, turns)
+    return turns
+  },
+  inspectManualRetention() {
+    return inspectRetentionResult
+  },
+}
+const plainCompactionService = {
+  async compactNow(agent) {
+    compactCalls++
+    assert.equal(agent.id, 'main-1')
+    return compactResult
   },
 }
 let forkRequest
@@ -22,12 +43,14 @@ let renameRequests = []
 let createRequest
 let compactCalls = 0
 let switchedDirectory
+let archivedSessionIds = []
 
 function makeAgent(id, header, events, messages) {
   const agent = {
     id,
     session: {
-      header,
+      id,
+      header: { ...header, id },
       events,
       snapshotEvents: () => events,
       deriveMessages: () => messages,
@@ -109,13 +132,19 @@ const ctx = {
           return session.header.agentPreset ?? null
         },
         serviceFor(agent, name) {
-          return name === 'compaction' && agent.id === 'main-1' ? compactionService : undefined
+          if (name === 'compaction' && agent.id === 'main-1') {
+            return compactionSupportsPolicy ? compactionService : plainCompactionService
+          }
+          return undefined
         },
       }
     }
     if (key === 'workspaceRegistry') {
       return {
         list: () => [{ id: 'workspace-1', path: 'D:/workspace', sessionIds: ['main-1'] }],
+        get archivedSessionIds() {
+          return archivedSessionIds
+        },
         resolveByPath: async path => path === 'D:/workspace'
           ? { id: 'workspace-1', path: 'D:/workspace', sessionIds: ['main-1'] }
           : undefined,
@@ -155,7 +184,15 @@ const sessionController = {
 }
 
 await apply(ctx)
-assert.deepEqual([...commands.keys()].sort(), ['cm-adopt', 'cm-branch', 'cm-compact', 'cm-decide', 'cm-decide-message', 'cm-handoff'])
+assert.deepEqual([...commands.keys()].sort(), [
+  'cm-adopt',
+  'cm-branch',
+  'cm-compact',
+  'cm-compaction-policy',
+  'cm-decide',
+  'cm-decide-message',
+  'cm-handoff',
+])
 
 async function invoke(name, invocation) {
   return commands.get(name).handler(invocation)
@@ -236,10 +273,64 @@ result = await invoke('cm-adopt', { ...base, agent: side, rawInput: ' {"text":"U
 assert.equal(result.kind, 'success')
 assert.equal(injected.length, beforeSeedAdopt + 1)
 
+archivedSessionIds = ['main-1']
+const beforeArchivedAdopt = injected.length
+result = await invoke('cm-adopt', { ...base, agent: side, rawInput: ' {"text":"Use Postgres","note":""}' })
+assert.equal(result.kind, 'error')
+assert.match(result.text, /archived/)
+assert.equal(injected.length, beforeArchivedAdopt)
+archivedSessionIds = []
+
 result = await invoke('cm-compact', { ...base, agent: source, rawInput: '' })
 assert.equal(result.kind, 'success')
 assert.equal(compactCalls, 1)
 assert.deepEqual(JSON.parse(result.text), { status: 'compacted', items: 2, tokens: 42 })
+
+result = await invoke('cm-compaction-policy', { ...base, agent: source })
+assert.equal(result.kind, 'success')
+assert.deepEqual(JSON.parse(result.text), { supported: true, turns: null })
+
+result = await invoke('cm-compact', { ...base, agent: source, rawInput: ' {"turns":6}' })
+assert.equal(result.kind, 'success')
+assert.equal(compactCalls, 2)
+assert.equal(retentionTurns.get('main-1'), 6)
+result = await invoke('cm-compaction-policy', { ...base, agent: source })
+assert.equal(result.kind, 'success')
+assert.deepEqual(JSON.parse(result.text), { supported: true, turns: 6 })
+
+result = await invoke('cm-compact', { ...base, agent: source, rawInput: ' {"turns":0}' })
+assert.equal(result.kind, 'error')
+assert.match(result.text, /positive integer/)
+assert.equal(compactCalls, 2)
+
+compactionSupportsPolicy = false
+result = await invoke('cm-compaction-policy', { ...base, agent: source })
+assert.equal(result.kind, 'success')
+assert.deepEqual(JSON.parse(result.text), { supported: false, turns: null })
+result = await invoke('cm-compact', { ...base, agent: source, rawInput: ' {"turns":4}' })
+assert.equal(result.kind, 'error')
+assert.match(result.text, /Retained-turn compaction is unavailable/)
+assert.equal(compactCalls, 2)
+result = await invoke('cm-compact', { ...base, agent: source, rawInput: '' })
+assert.equal(result.kind, 'success')
+assert.equal(compactCalls, 3)
+compactionSupportsPolicy = true
+
+compactResult = null
+inspectRetentionResult = 'retained-only'
+result = await invoke('cm-compact', { ...base, agent: source, rawInput: ' {"turns":3}' })
+assert.equal(result.kind, 'success')
+assert.deepEqual(JSON.parse(result.text), { status: 'retained-only' })
+assert.equal(compactCalls, 4)
+assert.equal(retentionTurns.get('main-1'), 3)
+
+inspectRetentionResult = 'empty'
+result = await invoke('cm-compact', { ...base, agent: source, rawInput: ' {"turns":2}' })
+assert.equal(result.kind, 'success')
+assert.deepEqual(JSON.parse(result.text), { status: 'empty' })
+assert.equal(compactCalls, 5)
+compactResult = { shadowedSeqs: [1, 2], shadowedTokenCount: 42 }
+inspectRetentionResult = 'compactable'
 
 const injectedBefore = injected.length
 result = await invoke('cm-handoff', {

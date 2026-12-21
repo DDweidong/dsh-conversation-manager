@@ -70,7 +70,13 @@ const ctx = {
     commands: {
       async execute(sessionId, line) {
         commands.push({ sessionId, line })
-        return { ok: true, value: { result: { kind: 'success', text: 'session-new' } } }
+        let text = 'session-new'
+        if (line === '/cm-compaction-policy') {
+          if (sessionId === 'session-bad') text = 'not-json'
+          else if (sessionId === 'session-unsupported') text = JSON.stringify({ supported: false, turns: null })
+          else text = JSON.stringify({ supported: true, turns: 6 })
+        }
+        return { ok: true, value: { result: { kind: 'success', text } } }
       },
     },
   },
@@ -100,9 +106,23 @@ const main = registrations.find(item => item.name === 'main')
 const injected = main.options.inject?.() ?? {}
 assert.ok(typeof injected.cm?.runCommand === 'function')
 assert.ok(typeof injected.cm?.addDecisionFromMessage === 'function')
+assert.ok(typeof injected.cm?.useWorkspaceArchiveFilter === 'function')
+assert.ok(typeof injected.cm?.getCompactionPolicy === 'function')
 assert.ok(Object.keys(main.options).includes('locale'))
 const commandResult = await injected.cm.runCommand('session-1', 'cm-test', { value: 1 })
 assert.equal(commandResult, 'session-new')
 assert.deepEqual(commands.at(-1), { sessionId: 'session-1', line: '/cm-test {"value":1}' })
+const loadedPolicy = await injected.cm.getCompactionPolicy('session-1')
+assert.equal(loadedPolicy.supported, true)
+assert.equal(loadedPolicy.turns, 6)
+assert.equal(commands.at(-1).line, '/cm-compaction-policy')
+const unsupportedPolicy = await injected.cm.getCompactionPolicy('session-unsupported')
+assert.equal(unsupportedPolicy.supported, false)
+assert.equal(unsupportedPolicy.turns, null)
+await assert.rejects(injected.cm.getCompactionPolicy('session-bad'), /valid JSON/)
+assert.equal(await injected.cm.compact('session-1', 5), 'session-new')
+assert.equal(commands.at(-1).line, '/cm-compact {"turns":5}')
+assert.equal(await injected.cm.compact('session-1'), 'session-new')
+assert.equal(commands.at(-1).line, '/cm-compact')
 
 console.log('conversation-manager client smoke checks passed')
