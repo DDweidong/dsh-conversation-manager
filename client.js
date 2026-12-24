@@ -7,6 +7,8 @@ window.__ModuleLoader__.load({
     const NS = 'conversationManager'
     const PANEL_ID = 'conversation-manager'
     const REMINDER_RATIO = 0.65
+    // DSH's shipped session-title composition caps titles at 80 UTF-8 bytes.
+    const SESSION_TITLE_MAX_BYTES = 80
     const EMPTY_VIEW = Object.freeze({ decisions: [], handoffs: [] })
 
     const zh = {
@@ -26,7 +28,19 @@ window.__ModuleLoader__.load({
       archivedViewOnly: '仅显示已归档',
       archivedFilterHint: '在侧栏工作区的视图选项中切换归档筛选。',
       archivedBadge: '已归档',
-      archivedCannotOpen: '已归档会话不能直接打开，请先在工作区侧栏取消归档。',
+      archivedCannotOpen: '已归档会话不能直接打开；请先取消归档（主会话可在工作区侧栏取消归档）。',
+      archiveSide: '归档旁支',
+      unarchiveSide: '取消归档',
+      archivingSide: '归档中…',
+      unarchivingSide: '取消归档中…',
+      archiveSideTitle: '归档这条旁支，之后可以取消归档。',
+      unarchiveSideTitle: '取消归档这条旁支。',
+      archiveSideDone: '已归档旁支：',
+      unarchiveSideDone: '已取消归档旁支：',
+      archiveSideActive: '这条旁支正在运行，先停止后再归档。',
+      archiveSideFailed: '归档旁支失败，请稍后重试。',
+      unarchiveSideFailed: '取消归档失败，请稍后重试。',
+      undo: '撤销',
       main: '主线',
       side: '旁支',
       open: '打开',
@@ -44,7 +58,8 @@ window.__ModuleLoader__.load({
       answerPreviewLabel: '回答内容',
       decisionNoteOptional: '备注（可选）',
       decisionNotePlaceholder: '补充理由、范围或注意点（会随决策一起带入模型）',
-      decisionNoteLabel: '备注：',
+      decisionNoteLabel: '备注',
+      decisionEntryLabel: '决策',
       decisionAdded: '已添加',
       saving: '保存中…',
       decisionPending: '待模型下一步读取',
@@ -52,12 +67,16 @@ window.__ModuleLoader__.load({
       adopting: '正在采用…',
       adopted: '已采用',
       adoptedIntoMain: '已采用到主线：',
-      adoptHint: '把这条旁支决策带回它的主线会话。',
+      adoptHint: '把决策正文和备注复制到父级主线会话，作为待处理上下文；主线下次模型步骤读取，不会自动唤醒主线。',
       adoptParentArchived: '主线已归档，取消归档后才能采用到主线。',
       branchShort: '开旁支',
       branchTitle: '从这条消息开旁支',
-      branchSuffix: ' · 旁支',
       branching: '正在开旁支…',
+      branchDirectionLabel: '讨论方向',
+      branchDirectionPlaceholder: '例如：性能优化、方案对比',
+      branchDirectionRequired: '请填写讨论方向。',
+      branchDirectionTooLong: '讨论方向太长，请缩短后再创建。',
+      branchNamingHint: '分支标题会显示为“讨论方向 · 创建时间（本地）”，讨论方向最多 60 字节（约 20 个汉字）。',
       branches: '分支',
       branchesTitle: '切换对话分支',
       current: '当前',
@@ -108,9 +127,8 @@ window.__ModuleLoader__.load({
       modelContextNote: '以下内容会作为模型可见的背景上下文带入，不是普通用户消息：',
       memoryBlankHint: '这个会话还没有开始对话，交接内容可能只有决策或为空。',
       dismiss: '稍后',
-      actionFailed: '操作失败',
       running: '运行中',
-      managerHelp: '本页按工作区分组显示所有工作区的会话，并跟随侧栏工作区视图选项中的归档筛选。在任意消息上点“开旁支”创建侧旁支。在 AI 回答的操作栏点“添加为决策”，可附备注；也可在会话的“决策”区域手动记录，或把旁支决策“采用到主线”。标题栏提供带记忆新建和手动压缩；旁支不能再次开旁支。',
+      managerHelp: '本页按工作区分组显示所有工作区的会话，并跟随侧栏工作区视图选项中的归档筛选。未开始对话的空白新会话默认不列出（当前正在查看的除外）；带有决策或待处理记忆的会话仍会保留。在任意消息上点“开旁支”，填写讨论方向后创建侧旁支，标题带创建时间；每条旁支行可单独归档或取消归档。在 AI 回答的操作栏点“添加为决策”，可附备注；也可在会话的“决策”区域手动记录，或把旁支决策“采用到主线”。标题栏提供带记忆新建和手动压缩；旁支不能再次开旁支。',
       titleFallback: '未命名对话',
     }
 
@@ -131,7 +149,19 @@ window.__ModuleLoader__.load({
       archivedViewOnly: 'Archived only',
       archivedFilterHint: 'Change archived visibility in the workspace view options in the sidebar.',
       archivedBadge: 'Archived',
-      archivedCannotOpen: 'Archived conversations cannot be opened directly. Unarchive it in the workspace sidebar first.',
+      archivedCannotOpen: 'An archived conversation cannot be opened directly. Unarchive it first (main conversations can be unarchived in the workspace sidebar).',
+      archiveSide: 'Archive branch',
+      unarchiveSide: 'Unarchive',
+      archivingSide: 'Archiving…',
+      unarchivingSide: 'Unarchiving…',
+      archiveSideTitle: 'Archive this side branch. You can unarchive it later.',
+      unarchiveSideTitle: 'Unarchive this side branch.',
+      archiveSideDone: 'Side branch archived: ',
+      unarchiveSideDone: 'Side branch unarchived: ',
+      archiveSideActive: 'This side branch is running. Stop it before archiving.',
+      archiveSideFailed: 'Could not archive the side branch. Try again.',
+      unarchiveSideFailed: 'Could not unarchive the side branch. Try again.',
+      undo: 'Undo',
       main: 'Main',
       side: 'Side branch',
       open: 'Open',
@@ -149,7 +179,8 @@ window.__ModuleLoader__.load({
       answerPreviewLabel: 'Assistant answer',
       decisionNoteOptional: 'Note (optional)',
       decisionNotePlaceholder: 'Optional reason, scope, or caveat (carried with the decision)',
-      decisionNoteLabel: 'Note: ',
+      decisionNoteLabel: 'Note',
+      decisionEntryLabel: 'Decision',
       decisionAdded: 'Added',
       saving: 'Saving…',
       decisionPending: 'Pending until the next model step',
@@ -157,12 +188,16 @@ window.__ModuleLoader__.load({
       adopting: 'Adopting…',
       adopted: 'Adopted',
       adoptedIntoMain: 'Adopted into main: ',
-      adoptHint: 'Add this side-branch decision to its main conversation.',
+      adoptHint: 'Copy the decision text and note to the parent main conversation as pending context; the main conversation reads them at its next model step without being woken automatically.',
       adoptParentArchived: 'The main conversation is archived. Unarchive it before adopting.',
       branchShort: 'Side branch',
       branchTitle: 'Open a side branch from this message',
-      branchSuffix: ' · branch',
       branching: 'Branching…',
+      branchDirectionLabel: 'Discussion topic',
+      branchDirectionPlaceholder: 'e.g. Performance options, compare plans',
+      branchDirectionRequired: 'Enter a discussion topic.',
+      branchDirectionTooLong: 'The discussion topic is too long. Shorten it and try again.',
+      branchNamingHint: 'The branch title will be “discussion topic · local creation time”; the discussion topic can be up to 60 bytes (about 20 Chinese characters).',
       branches: 'Branches',
       branchesTitle: 'Switch conversation branch',
       current: 'Current',
@@ -213,9 +248,8 @@ window.__ModuleLoader__.load({
       modelContextNote: 'The following is model-facing background context, not a normal user message:',
       memoryBlankHint: 'This conversation has no turns yet, so the handoff may contain only decisions or no context.',
       dismiss: 'Later',
-      actionFailed: 'Action failed',
       running: 'Running',
-      managerHelp: 'This page groups conversations by workspace and shows all workspaces, following the archived filter in the sidebar workspace view options. Use “Side branch” on any message to create a side branch. On an assistant answer, use “Add as decision” to record it with an optional note. You can also record decisions manually or adopt a side-branch decision into main. The header offers New with memory and manual compaction; a side branch cannot have its own side branch.',
+      managerHelp: 'This page groups conversations by workspace and shows all workspaces, following the archived filter in the sidebar workspace view options. A blank new session is omitted unless it is the current session or carries decisions or pending memory. Use “Side branch” on any message, enter a discussion topic, and the branch title will include the creation time; each side-branch row can be archived or unarchived. On an assistant answer, use “Add as decision” to record it with an optional note. You can also record decisions manually or adopt a side-branch decision into main. The header offers New with memory and manual compaction; a side branch cannot have its own side branch.',
       titleFallback: 'Untitled conversation',
     }
 
@@ -239,6 +273,18 @@ window.__ModuleLoader__.load({
       ...buttonBase,
       borderColor: 'var(--dsw-alias-state-business-primary)',
       color: 'var(--dsw-alias-state-business-primary)',
+    }
+    const adoptButtonStyle = {
+      ...buttonBase,
+      boxSizing: 'border-box',
+      minHeight: '32px',
+      padding: '0 14px',
+      fontSize: '13px',
+      fontWeight: 600,
+      borderRadius: '8px',
+      borderColor: 'var(--dsw-alias-button-primary-fill)',
+      background: 'var(--dsw-alias-button-primary-fill)',
+      color: 'var(--dsw-alias-label-primary-foreground)',
     }
     const mutedButtonStyle = {
       ...buttonBase,
@@ -374,6 +420,38 @@ window.__ModuleLoader__.load({
       fontSize: '11px',
       lineHeight: '1.5',
     }
+    const decisionCardStyle = {
+      border: '1px solid var(--dsw-alias-border-l2)',
+      borderRadius: '12px',
+      padding: '14px',
+      background: 'var(--dsw-alias-bg-base)',
+    }
+    const decisionCardHeaderStyle = {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: '8px',
+      marginBottom: '10px',
+    }
+    const decisionCardLabelStyle = {
+      fontSize: '11px',
+      fontWeight: 600,
+      lineHeight: '1.4',
+      color: 'var(--dsw-alias-label-secondary)',
+    }
+    const decisionDividerStyle = {
+      height: '1px',
+      margin: '12px 0',
+      background: 'var(--dsw-alias-border-l2)',
+    }
+    const decisionBodyStyle = {
+      fontSize: '13px',
+      lineHeight: '1.6',
+      color: 'var(--dsw-alias-label-primary)',
+      whiteSpace: 'pre-wrap',
+      wordBreak: 'break-word',
+    }
 
     function Button({ children, onClick, style, disabled = false, ariaDisabled = false, title, ariaLabel, ariaDescription, type = 'button', dataActionOngoing = false }) {
       const inactive = disabled || ariaDisabled
@@ -440,15 +518,6 @@ window.__ModuleLoader__.load({
         ),
         h('div', { style: dialogBodyStyle }, children),
       ))
-    }
-
-    function ErrorDialog({ message, t, onClose }) {
-      return h(Dialog, { title: t('actionFailed'), t, onClose },
-        h('div', { style: errorStyle }, message),
-        h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
-          h(Button, { onClick: onClose }, t('close')),
-        ),
-      )
     }
 
     function PanelIcon({ size = 20 }) {
@@ -519,6 +588,14 @@ window.__ModuleLoader__.load({
       return isView(summary) ? summary : EMPTY_VIEW
     }
 
+    function isListedManagerRow(state, row, currentSessionId) {
+      if (!row || row.origin === 'subagent') return false
+      if (row.blank !== true) return true
+      if (currentSessionId !== undefined && row.id === currentSessionId) return true
+      const view = viewFor(state, row)
+      return view.decisions.length > 0 || view.handoffs.length > 0
+    }
+
     function retainedMainSession(state) {
       if (!state || !state.byId) return undefined
       let current
@@ -539,12 +616,12 @@ window.__ModuleLoader__.load({
       return current
     }
 
-    function hasHiddenArchivedInMembers(state, memberIds, archivedIds) {
+    function hasHiddenArchivedInMembers(state, memberIds, archivedIds, currentSessionId) {
       if (!state || !state.byId || !(memberIds instanceof Set) || !Array.isArray(state.ids)) return false
       const archived = archivedIds instanceof Set ? archivedIds : new Set(Array.isArray(archivedIds) ? archivedIds : [])
       for (const id of state.ids) {
         const row = state.byId[id]
-        if (row && row.origin !== 'subagent' && memberIds.has(row.id) && archived.has(row.id)) return true
+        if (row && isListedManagerRow(state, row, currentSessionId) && memberIds.has(row.id) && archived.has(row.id)) return true
       }
       return false
     }
@@ -562,7 +639,7 @@ window.__ModuleLoader__.load({
       return t('ungrouped')
     }
 
-    function groupSessions(state, archivedIds, memberIds, archivedFilter) {
+    function groupSessions(state, archivedIds, memberIds, archivedFilter, currentSessionId) {
       if (!state || !Array.isArray(state.ids)) return []
       const archived = archivedIds instanceof Set ? archivedIds : new Set(Array.isArray(archivedIds) ? archivedIds : [])
       const scoped = memberIds instanceof Set ? memberIds : new Set()
@@ -570,7 +647,7 @@ window.__ModuleLoader__.load({
       const rows = []
       for (const id of state.ids) {
         const row = state.byId ? state.byId[id] : undefined
-        if (!row || row.origin === 'subagent' || !scoped.has(row.id)) continue
+        if (!isListedManagerRow(state, row, currentSessionId) || !scoped.has(row.id)) continue
         if (filter === 'only' && !archived.has(row.id)) continue
         if (filter === 'default' && archived.has(row.id)) continue
         rows.push(row)
@@ -622,6 +699,25 @@ window.__ModuleLoader__.load({
 
     function titleOf(row, t) {
       return row.title || row.displayTitle || row.id || t('titleFallback')
+    }
+
+    function formatLocalDateTime(date) {
+      const pad = value => String(value).padStart(2, '0')
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    }
+
+    function utf8ByteLength(value) {
+      let bytes = 0
+      for (const character of value) {
+        const code = character.codePointAt(0) ?? 0
+        bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4
+      }
+      return bytes
+    }
+
+    function branchTitleFromDirection(direction, fallback, date = new Date()) {
+      const topic = typeof direction === 'string' ? direction.trim() : ''
+      return `${topic === '' ? fallback : topic} · ${formatLocalDateTime(date)}`
     }
 
     function answerTextFromBlocks(blocks) {
@@ -710,42 +806,48 @@ window.__ModuleLoader__.load({
           ? h('div', { style: metaStyle }, t('loading'))
           : decisions.length === 0
             ? h('div', { style: metaStyle }, t('noDecisions'))
-            : decisions.map(decision => h('div', {
-              key: decision.id,
-              style: { border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '8px', padding: '8px 9px', marginBottom: '8px', background: 'var(--dsw-alias-bg-base)' },
-            },
-            h('div', { style: { fontSize: '12px', lineHeight: '1.5', whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, decision.text),
-            decision.note
-              ? h('div', {
-                style: {
-                  marginTop: '4px',
-                  paddingLeft: '8px',
-                  borderLeft: '2px solid var(--dsw-alias-border-l2)',
-                  color: 'var(--dsw-alias-label-secondary)',
-                  fontSize: '11px',
-                  lineHeight: '1.5',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                },
-              }, h('strong', { style: { fontWeight: 600 } }, t('decisionNoteLabel')), decision.note)
-              : null,
-            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '6px', flexWrap: 'wrap' } },
-              h('span', { style: metaStyle }, decision.pending ? t('decisionPending') : ''),
-              isSide && parentId
-                ? adoptedIds[decision.id] === true
-                  ? h('span', { style: badgeStyle }, t('adopted'))
-                  : parentArchived
-                    ? null
-                    : h(Button, {
-                      onClick: () => adoptDecision(decision),
-                      disabled: adoptingId !== null,
-                      title: parentTitle ? `${t('adoptHint')} (${parentTitle})` : t('adoptHint'),
-                      style: tinyButtonStyle,
-                    }, adoptingId === decision.id ? t('adopting') : t('adopt'))
+            : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '20px' } },
+              decisions.map((decision, index) => h('div', {
+                key: decision.id,
+                style: decisionCardStyle,
+              },
+              h('div', { style: decisionCardHeaderStyle },
+                h('span', { style: decisionCardLabelStyle }, `${t('decisionEntryLabel')} #${index + 1}`),
+                decision.pending
+                  ? h('span', { style: { ...badgeStyle, color: 'var(--dsw-alias-state-business-primary)' } }, t('decisionPending'))
+                  : null,
+              ),
+              decision.note
+                ? h(React.Fragment, null,
+                  h('div', null,
+                    h('div', { style: { ...decisionCardLabelStyle, marginBottom: '6px' } }, t('decisionNoteLabel')),
+                    h('div', { style: decisionBodyStyle }, decision.note),
+                  ),
+                  h('div', { role: 'separator', style: decisionDividerStyle }),
+                )
                 : null,
-            )))
+              decision.originMessageId
+                ? h('div', { style: { ...decisionCardLabelStyle, marginBottom: '6px' } }, t('answerPreviewLabel'))
+                : null,
+              h('div', { style: decisionBodyStyle }, decision.text),
+              isSide && parentId
+                ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', marginTop: '12px', flexWrap: 'wrap' } },
+                  adoptedIds[decision.id] === true
+                    ? h('span', { style: badgeStyle }, t('adopted'))
+                    : parentArchived
+                      ? null
+                      : h(Button, {
+                        onClick: () => adoptDecision(decision),
+                        disabled: adoptingId !== null,
+                        title: parentTitle ? `${t('adoptHint')} (${parentTitle})` : t('adoptHint'),
+                        style: adoptButtonStyle,
+                      }, adoptingId === decision.id ? t('adopting') : t('adopt'))
+                )
+                : null,
+              )),
+            )
       return h('div', { style: { marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--dsw-alias-border-l2)' } },
-        h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', marginBottom: '8px' } }, t('decisions')),
+        h('div', { style: { fontSize: '13px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)', marginBottom: '10px' } }, t('decisions')),
         decisionsView,
         isSide && parentId && parentArchived
           ? h('div', { style: { ...metaStyle, marginBottom: '8px' } }, t('adoptParentArchived'))
@@ -778,7 +880,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function SessionRow({ row, view, isSide, parentId, parentTitle, parentArchived = false, projection, expanded, onToggle, onOpen, cm, t, archived = false }) {
+    function SessionRow({ row, view, isSide, parentId, parentTitle, parentArchived = false, projection, expanded, onToggle, onOpen, onToggleArchive, archiveBusy = false, archiveWorking = false, cm, t, archived = false }) {
       const running = row.running === true
       return h('div', { style: isSide ? sideRowStyle : rowStyle },
         h('div', { style: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' } },
@@ -790,19 +892,33 @@ window.__ModuleLoader__.load({
             view.handoffs.length > 0 ? h('span', { style: badgeStyle }, t('memoryBadge')) : null,
             view.decisions.length > 0 ? h('span', { style: badgeStyle }, `${view.decisions.length} · ${t('decisions')}`) : null,
           ),
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 } },
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '6px', flexShrink: 0 } },
             h(Button, {
               onClick: () => onOpen(row.id),
               title: archived ? t('archivedCannotOpen') : t('open'),
               ariaDisabled: archived,
               ariaDescription: archived ? t('archivedCannotOpen') : undefined,
+              ariaLabel: `${t('open')} — ${titleOf(row, t)}`,
               style: tinyButtonStyle,
             }, t('open')),
             h(Button, {
               onClick: onToggle,
               title: expanded ? t('hideDetails') : t('decisions'),
+              ariaLabel: `${expanded ? t('hideDetails') : t('decisions')} — ${titleOf(row, t)}`,
               style: tinyButtonStyle,
             }, expanded ? t('hideDetails') : t('decisions')),
+            isSide && typeof onToggleArchive === 'function'
+              ? h(Button, {
+                onClick: () => onToggleArchive(row),
+                disabled: archiveBusy,
+                dataActionOngoing: archiveWorking,
+                title: t(archived ? 'unarchiveSideTitle' : 'archiveSideTitle'),
+                ariaLabel: `${t(archived ? 'unarchiveSide' : 'archiveSide')} — ${titleOf(row, t)}`,
+                style: tinyButtonStyle,
+              }, archiveWorking
+                ? t(archived ? 'unarchivingSide' : 'archivingSide')
+                : t(archived ? 'unarchiveSide' : 'archiveSide'))
+              : null,
           ),
         ),
         expanded ? h(SessionDetails, { row, view, isSide, parentId, parentTitle, parentArchived, projection, cm, t }) : null,
@@ -819,15 +935,19 @@ window.__ModuleLoader__.load({
       const [refreshing, setRefreshing] = React.useState(false)
       const [error, setError] = React.useState('')
       const [notice, setNotice] = React.useState('')
+      const [archiveBusyId, setArchiveBusyId] = React.useState(null)
+      const [undoArchive, setUndoArchive] = React.useState(null)
       const archivedSet = React.useMemo(
         () => new Set(workspaces && Array.isArray(workspaces.archivedSessionIds) ? workspaces.archivedSessionIds : []),
         [workspaces],
       )
       const loading = !state || state.phase !== 'ready' || !workspaces || workspaces.phase !== 'ready'
+      const currentSessionId = React.useMemo(() => {
+        const current = retainedMainSession(state)
+        return current ? current.id : undefined
+      }, [state])
       const sections = React.useMemo(() => {
         if (loading || !state || !workspaces) return []
-        const currentRoot = retainedMainSession(state)
-        const currentSessionId = currentRoot ? currentRoot.id : undefined
         const accounted = new Set()
         const result = []
         for (const workspace of workspaces.items) {
@@ -838,7 +958,7 @@ window.__ModuleLoader__.load({
             workspace,
             memberIds,
             current: currentSessionId !== undefined && memberIds.has(currentSessionId),
-            groups: groupSessions(state, archivedSet, memberIds, archivedFilter),
+            groups: groupSessions(state, archivedSet, memberIds, archivedFilter, currentSessionId),
           })
         }
         const ungrouped = new Set()
@@ -847,25 +967,76 @@ window.__ModuleLoader__.load({
             if (state.byId[id] && !accounted.has(id)) ungrouped.add(id)
           }
         }
-        if (ungrouped.size > 0) {
+        const ungroupedGroups = groupSessions(state, archivedSet, ungrouped, archivedFilter, currentSessionId)
+        if (ungroupedGroups.length > 0
+          || (archivedFilter === 'default'
+            && hasHiddenArchivedInMembers(state, ungrouped, archivedSet, currentSessionId))) {
           result.push({
             key: '__ungrouped__',
             workspace: undefined,
             memberIds: ungrouped,
             current: currentSessionId !== undefined && ungrouped.has(currentSessionId),
-            groups: groupSessions(state, archivedSet, ungrouped, archivedFilter),
+            groups: ungroupedGroups,
           })
         }
         return result
-      }, [loading, state, workspaces, archivedSet, archivedFilter])
+      }, [loading, state, workspaces, archivedSet, archivedFilter, currentSessionId])
 
       function openRow(id) {
         if (archivedSet.has(id)) {
           setNotice(t('archivedCannotOpen'))
+          setUndoArchive(null)
           return
         }
         setNotice('')
+        setUndoArchive(null)
         cm.openSession(id)
+      }
+
+      async function toggleSideArchive(row) {
+        if (archiveBusyId !== null) return
+        const archived = archivedSet.has(row.id)
+        const title = titleOf(row, t)
+        setArchiveBusyId(row.id)
+        setError('')
+        setNotice('')
+        setUndoArchive(null)
+        try {
+          if (archived) await cm.unarchiveSideSession(row.id)
+          else await cm.archiveSideSession(row.id)
+          setNotice(`${t(archived ? 'unarchiveSideDone' : 'archiveSideDone')}${title}`)
+          if (!archived) setUndoArchive({ id: row.id, title })
+        } catch (failure) {
+          console.warn('Conversation manager: side-branch archive action failed', failure)
+          const code = failure && typeof failure === 'object' && failure.rpcError
+            ? failure.rpcError.code
+            : undefined
+          if (!archived && code === 'workspace/session-active') {
+            setError(t('archiveSideActive'))
+          } else {
+            setError(t(archived ? 'unarchiveSideFailed' : 'archiveSideFailed'))
+          }
+        } finally {
+          setArchiveBusyId(null)
+        }
+      }
+
+      async function undoLastArchive() {
+        if (!undoArchive || archiveBusyId !== null) return
+        const target = undoArchive
+        setArchiveBusyId(target.id)
+        setError('')
+        setNotice('')
+        setUndoArchive(null)
+        try {
+          await cm.unarchiveSideSession(target.id)
+          setNotice(`${t('unarchiveSideDone')}${target.title}`)
+        } catch (failure) {
+          console.warn('Conversation manager: unarchive failed', failure)
+          setError(t('unarchiveSideFailed'))
+        } finally {
+          setArchiveBusyId(null)
+        }
       }
 
       function toggle(id) {
@@ -883,6 +1054,7 @@ window.__ModuleLoader__.load({
         setRefreshing(true)
         setError('')
         setNotice('')
+        setUndoArchive(null)
         try {
           await cm.refresh()
         } catch (failure) {
@@ -894,7 +1066,7 @@ window.__ModuleLoader__.load({
 
       function emptySectionText(section) {
         if (archivedFilter === 'only') return t('emptyArchivedOnly')
-        if (archivedFilter === 'default' && hasHiddenArchivedInMembers(state, section.memberIds, archivedSet)) {
+        if (archivedFilter === 'default' && hasHiddenArchivedInMembers(state, section.memberIds, archivedSet, currentSessionId)) {
           return t('emptyHiddenArchived')
         }
         return section.workspace ? t('emptyWorkspace') : t('empty')
@@ -920,6 +1092,9 @@ window.__ModuleLoader__.load({
             expanded: expanded[group.root.id] === true,
             onToggle: () => toggle(group.root.id),
             onOpen: openRow,
+            onToggleArchive: group.rootIsSide ? toggleSideArchive : undefined,
+            archiveBusy: archiveBusyId !== null,
+            archiveWorking: archiveBusyId === group.root.id,
             cm,
             t,
           }),
@@ -938,6 +1113,9 @@ window.__ModuleLoader__.load({
               expanded: expanded[child.id] === true,
               onToggle: () => toggle(child.id),
               onOpen: openRow,
+              onToggleArchive: toggleSideArchive,
+              archiveBusy: archiveBusyId !== null,
+              archiveWorking: archiveBusyId === child.id,
               cm,
               t,
             })
@@ -976,8 +1154,20 @@ window.__ModuleLoader__.load({
           }, refreshing ? t('refreshing') : t('refresh')),
         ),
         h('p', { style: { margin: '0 0 18px', color: 'var(--dsw-alias-label-tertiary)', fontSize: '12px', lineHeight: '1.5' } }, t('managerHelp')),
-        error ? h('div', { style: { ...errorStyle, marginBottom: '12px' } }, error) : null,
-        notice ? h('div', { role: 'status', style: noticeStyle }, notice) : null,
+        error ? h('div', { role: 'alert', style: { ...errorStyle, marginBottom: '12px' } }, error) : null,
+        notice ? h('div', {
+          role: 'status',
+          style: { ...noticeStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' },
+        },
+        h('span', { style: { minWidth: 0 } }, notice),
+        undoArchive
+          ? h(Button, {
+            onClick: () => { void undoLastArchive() },
+            disabled: archiveBusyId !== null,
+            title: t('undo'),
+            style: tinyButtonStyle,
+          }, t('undo'))
+          : null) : null,
         sections.length === 0
           ? h('div', { style: { border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '12px', padding: '18px', color: 'var(--dsw-alias-label-secondary)', fontSize: '13px' } },
             loading ? t('loading') : t('empty'))
@@ -1488,23 +1678,41 @@ window.__ModuleLoader__.load({
     function BranchAction(props) {
       const t = props.t
       const row = props.useSessions(state => state.byId[props.sessionId])
+      const [open, setOpen] = React.useState(false)
+      const [direction, setDirection] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState('')
+      const inputId = React.useId()
+      const hintId = `${inputId}-hint`
+      const errorId = `${inputId}-error`
       const messageId = props.messageId
 
       if (typeof messageId !== 'string' || messageId === '') return null
       if (row && (row.origin === 'side' || row.origin === 'subagent')) return null
+      const topic = direction.trim()
+      const title = branchTitleFromDirection(topic, t('branchShort'), new Date())
+      const tooLong = topic !== '' && utf8ByteLength(title) > SESSION_TITLE_MAX_BYTES
+      const errorText = error !== '' ? error : tooLong ? t('branchDirectionTooLong') : ''
 
-      async function branch() {
+      async function create() {
         if (busy) return
+        if (topic === '') {
+          setError(t('branchDirectionRequired'))
+          return
+        }
+        if (tooLong) {
+          setError(t('branchDirectionTooLong'))
+          return
+        }
         setBusy(true)
         setError('')
         try {
-          const title = row && row.title ? `${row.title}${t('branchSuffix')}` : ''
-          await props.cm.branchFromMessage(props.sessionId, messageId, title)
+          await props.cm.branchFromMessage(props.sessionId, messageId, topic)
+          setOpen(false)
         } catch (failure) {
-          setBusy(false)
           setError(failure instanceof Error ? failure.message : String(failure))
+        } finally {
+          setBusy(false)
         }
       }
 
@@ -1512,14 +1720,68 @@ window.__ModuleLoader__.load({
         h(Button, {
           onClick: (event) => {
             event.stopPropagation()
-            void branch()
+            setError('')
+            setOpen(true)
           },
           disabled: busy,
           dataActionOngoing: busy,
           title: t('branchTitle'),
           style: messageActionStyle,
-        }, busy ? t('branching') : t('branchShort')),
-        error !== '' ? h(ErrorDialog, { message: error, t, onClose: () => setError('') }) : null,
+        }, t('branchShort')),
+        open ? h('div', {
+          style: { display: 'contents' },
+          onClick: (event) => event.stopPropagation(),
+          onMouseDown: (event) => event.stopPropagation(),
+        }, h(Dialog, {
+          title: t('branchTitle'),
+          t,
+          busy,
+          onClose: () => {
+            if (!busy) setOpen(false)
+          },
+        },
+        h('form', {
+          onSubmit: (event) => {
+            event.preventDefault()
+            void create()
+          },
+          style: { display: 'flex', flexDirection: 'column', gap: '12px' },
+        },
+        h('div', null,
+          h('label', { style: labelStyle, htmlFor: inputId },
+            t('branchDirectionLabel'),
+            h('span', { 'aria-hidden': 'true' }, ' *'),
+          ),
+          h('input', {
+            id: inputId,
+            value: direction,
+            onChange: (event) => {
+              setDirection(event.target.value)
+              setError('')
+            },
+            placeholder: t('branchDirectionPlaceholder'),
+            'aria-required': 'true',
+            'aria-invalid': errorText !== '' ? 'true' : undefined,
+            'aria-describedby': errorText !== '' ? `${hintId} ${errorId}` : hintId,
+            disabled: busy,
+            autoFocus: true,
+            style: inputStyle,
+          }),
+        ),
+        h('div', { id: hintId, style: metaStyle }, t('branchNamingHint')),
+        errorText !== '' ? h('div', { id: errorId, role: 'alert', style: errorStyle }, errorText) : null,
+        h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
+          h(Button, {
+            onClick: () => setOpen(false),
+            disabled: busy,
+            style: mutedButtonStyle,
+          }, t('cancel')),
+          h(Button, {
+            type: 'submit',
+            disabled: busy || tooLong,
+            style: primaryButtonStyle,
+          }, busy ? t('branching') : t('branchShort')),
+        )))) : null,
       )
     }
 
@@ -1744,7 +2006,19 @@ window.__ModuleLoader__.load({
         useWorkspaceArchiveFilter,
         refresh: refreshList,
         refreshProjections,
-        async branchFromMessage(sessionId, messageId, title) {
+        async archiveSideSession(sessionId) {
+          await ctx.uiWorkspace.archiveSession(sessionId)
+          ctx.layout.selectPanel(PANEL_ID)
+        },
+        async unarchiveSideSession(sessionId) {
+          await ctx.uiWorkspace.unarchiveSession(sessionId)
+          ctx.layout.selectPanel(PANEL_ID)
+        },
+        async branchFromMessage(sessionId, messageId, direction) {
+          const title = branchTitleFromDirection(direction, t('branchShort'), new Date())
+          if (utf8ByteLength(title) > SESSION_TITLE_MAX_BYTES) {
+            throw new Error(t('branchDirectionTooLong'))
+          }
           const childId = (await runCommand(sessionId, 'cm-branch', { messageId, title })).trim()
           if (childId === '') throw new Error('Host returned no side-branch session id.')
           await Promise.allSettled([refreshList(), refreshProjections(childId)])
@@ -1827,7 +2101,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'sessions', 'uiWorkspace', 'remote', 'remote.commands', 'locale'],
+      inject: ['slots', 'sessions', 'uiWorkspace', 'layout', 'remote', 'remote.commands', 'locale'],
       apply,
     }
   },

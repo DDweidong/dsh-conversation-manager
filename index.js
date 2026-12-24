@@ -524,8 +524,9 @@ export async function apply(ctx) {
     if (title !== '') {
       try {
         await controller.rename({ sessionId: child.sessionId, title })
-      } catch {
+      } catch (error) {
         // A title is presentation only; the branch already exists.
+        console.warn('conversation manager: could not set side-branch title:', error)
       }
     }
     return success(child.sessionId)

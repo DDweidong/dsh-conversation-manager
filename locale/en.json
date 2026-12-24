@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Conversation manager",
-    "description": "Organize conversations into main and side branches, add assistant answers as decisions with optional notes, create memory-carrying sessions, and compact context. The bundled 标准模式（可调压缩） preset can retain the latest N turns per session and carry that choice into automatic compaction.",
+    "description": "Organize conversations into main and side branches, name side branches with a discussion direction and creation time, archive branches individually, add assistant answers as decisions with optional notes, create memory-carrying sessions, and compact context. The bundled 标准模式（可调压缩） preset can retain the latest N turns per session and carry that choice into automatic compaction.",
     "detail": "docs/DETAIL.md"
   }
 }
