@@ -60,6 +60,8 @@ window.__ModuleLoader__.load({
       decisionNotePlaceholder: '补充理由、范围或注意点（会随决策一起带入模型）',
       decisionNoteLabel: '备注',
       decisionEntryLabel: '决策',
+      decisionExpand: '展开',
+      decisionCollapse: '收起',
       decisionAdded: '已添加',
       saving: '保存中…',
       decisionPending: '待模型下一步读取',
@@ -128,7 +130,7 @@ window.__ModuleLoader__.load({
       memoryBlankHint: '这个会话还没有开始对话，交接内容可能只有决策或为空。',
       dismiss: '稍后',
       running: '运行中',
-      managerHelp: '本页按工作区分组显示所有工作区的会话，并跟随侧栏工作区视图选项中的归档筛选。未开始对话的空白新会话默认不列出（当前正在查看的除外）；带有决策或待处理记忆的会话仍会保留。在任意消息上点“开旁支”，填写讨论方向后创建侧旁支，标题带创建时间；每条旁支行可单独归档或取消归档。在 AI 回答的操作栏点“添加为决策”，可附备注；也可在会话的“决策”区域手动记录，或把旁支决策“采用到主线”。标题栏提供带记忆新建和手动压缩；旁支不能再次开旁支。',
+      managerHelp: '本页按工作区分组显示所有工作区的会话，并跟随侧栏工作区视图选项中的归档筛选。未开始对话的空白新会话默认不列出（当前正在查看的除外）；带有决策或待处理记忆的会话仍会保留。在任意消息上点“开旁支”，填写讨论方向后创建侧旁支，标题带创建时间；每条旁支行可单独归档或取消归档。在 AI 回答的操作栏点“添加为决策”，可附备注；也可在会话的“决策”区域手动记录，或把旁支决策“采用到主线”。决策卡片默认收起：有备注时显示完整备注（纯文本，保留列表编号/项目符号和链接地址）；没有备注时显示正文前 50 字（去掉 Markdown 标记的纯文本）；点开后按 Markdown 排版显示，存储的文本不变。标题栏提供带记忆新建和手动压缩；旁支不能再次开旁支。',
       titleFallback: '未命名对话',
     }
 
@@ -181,6 +183,8 @@ window.__ModuleLoader__.load({
       decisionNotePlaceholder: 'Optional reason, scope, or caveat (carried with the decision)',
       decisionNoteLabel: 'Note',
       decisionEntryLabel: 'Decision',
+      decisionExpand: 'Expand',
+      decisionCollapse: 'Collapse',
       decisionAdded: 'Added',
       saving: 'Saving…',
       decisionPending: 'Pending until the next model step',
@@ -249,7 +253,7 @@ window.__ModuleLoader__.load({
       memoryBlankHint: 'This conversation has no turns yet, so the handoff may contain only decisions or no context.',
       dismiss: 'Later',
       running: 'Running',
-      managerHelp: 'This page groups conversations by workspace and shows all workspaces, following the archived filter in the sidebar workspace view options. A blank new session is omitted unless it is the current session or carries decisions or pending memory. Use “Side branch” on any message, enter a discussion topic, and the branch title will include the creation time; each side-branch row can be archived or unarchived. On an assistant answer, use “Add as decision” to record it with an optional note. You can also record decisions manually or adopt a side-branch decision into main. The header offers New with memory and manual compaction; a side branch cannot have its own side branch.',
+      managerHelp: 'This page groups conversations by workspace and shows all workspaces, following the archived filter in the sidebar workspace view options. A blank new session is omitted unless it is the current session or carries decisions or pending memory. Use “Side branch” on any message, enter a discussion topic, and the branch title will include the creation time; each side-branch row can be archived or unarchived. On an assistant answer, use “Add as decision” to record it with an optional note. You can also record decisions manually or adopt a side-branch decision into main. Decision cards start collapsed: when present, a note is shown in full as plain text (keeping list markers and link addresses); otherwise, the first 50 characters of the text with Markdown markup stripped are shown. Click a card to expand its Markdown-formatted content; the stored text is unchanged. The header offers New with memory and manual compaction; a side branch cannot have its own side branch.',
       titleFallback: 'Untitled conversation',
     }
 
@@ -445,13 +449,93 @@ window.__ModuleLoader__.load({
       margin: '12px 0',
       background: 'var(--dsw-alias-border-l2)',
     }
-    const decisionBodyStyle = {
-      fontSize: '13px',
-      lineHeight: '1.6',
-      color: 'var(--dsw-alias-label-primary)',
+    const decisionSummaryButtonStyle = {
+      appearance: 'none',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'stretch',
+      gap: '8px',
+      boxSizing: 'border-box',
+      width: '100%',
+      margin: 0,
+      padding: 0,
+      border: 0,
+      background: 'transparent',
+      color: 'inherit',
+      fontFamily: 'inherit',
+      fontSize: 'inherit',
+      lineHeight: 'inherit',
+      textAlign: 'left',
+      cursor: 'pointer',
+    }
+    const decisionSummaryHeaderStyle = {
+      ...decisionCardHeaderStyle,
+      marginBottom: 0,
+    }
+    const decisionSummaryTextStyle = {
+      display: 'block',
+      color: 'var(--dsw-alias-label-secondary)',
+      fontSize: '12px',
+      lineHeight: '1.55',
       whiteSpace: 'pre-wrap',
       wordBreak: 'break-word',
     }
+    const decisionChevronStyle = {
+      color: 'var(--dsw-alias-label-tertiary)',
+      fontSize: '12px',
+      lineHeight: '1',
+    }
+    const decisionToggleHintStyle = {
+      display: 'inline-flex',
+      alignItems: 'center',
+      flexShrink: 0,
+      gap: '4px',
+      color: 'var(--dsw-alias-label-secondary)',
+      fontSize: '11px',
+      lineHeight: '1.4',
+      whiteSpace: 'nowrap',
+    }
+    const decisionExpandedStyle = {
+      marginTop: '10px',
+    }
+    const markdownBodyStyle = {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '8px',
+      fontSize: '13px',
+      lineHeight: '1.6',
+      color: 'var(--dsw-alias-label-primary)',
+      whiteSpace: 'normal',
+      wordBreak: 'break-word',
+    }
+    const markdownInlineCodeStyle = {
+      padding: '1px 4px',
+      borderRadius: '4px',
+      border: '1px solid var(--dsw-alias-border-l1)',
+      background: 'var(--dsw-alias-card-fill)',
+      fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)',
+      fontSize: '12px',
+      lineHeight: '1.5',
+    }
+    const markdownBlockCodeStyle = {
+      margin: 0,
+      padding: '10px 12px',
+      overflowX: 'auto',
+      whiteSpace: 'pre',
+      border: '1px solid var(--dsw-alias-border-l1)',
+      borderRadius: '8px',
+      background: 'var(--dsw-alias-card-fill)',
+      fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)',
+      fontSize: '12px',
+      lineHeight: '1.55',
+    }
+    const markdownLinkStyle = {
+      color: 'var(--dsw-alias-link)',
+      textDecoration: 'underline',
+      textUnderlineOffset: '2px',
+      wordBreak: 'break-word',
+    }
+    const markdownHeadingSizes = ['16px', '15px', '14px', '14px', '13px', '13px']
 
     function Button({ children, onClick, style, disabled = false, ariaDisabled = false, title, ariaLabel, ariaDescription, type = 'button', dataActionOngoing = false }) {
       const inactive = disabled || ariaDisabled
@@ -757,6 +841,895 @@ window.__ModuleLoader__.load({
       return ''
     }
 
+    function normalizeMarkdownSource(source) {
+      return String(source ?? '').replace(/\r\n?/g, '\n')
+    }
+
+    function countLeadingColumns(line) {
+      let columns = 0
+      for (const character of line) {
+        if (character === ' ') columns += 1
+        else if (character === '\t') columns += 4 - (columns % 4)
+        else break
+      }
+      return columns
+    }
+
+    function stripLeadingColumns(line, columns) {
+      let removed = 0
+      let index = 0
+      while (index < line.length && removed < columns) {
+        const character = line[index]
+        if (character === ' ') {
+          removed += 1
+          index += 1
+        } else if (character === '\t') {
+          const width = 4 - (removed % 4)
+          if (removed + width > columns) break
+          removed += width
+          index += 1
+        } else {
+          break
+        }
+      }
+      return line.slice(index)
+    }
+
+    function isMarkdownBlankLine(line) {
+      return /^\s*$/.test(line)
+    }
+
+    function backtickRunAt(source, index) {
+      let end = index
+      while (end < source.length && source[end] === '`') end += 1
+      return end - index
+    }
+
+    function findClosingBackticks(source, start, runLength) {
+      let index = start
+      while (index < source.length) {
+        const found = source.indexOf('`', index)
+        if (found < 0) return -1
+        const run = backtickRunAt(source, found)
+        if (run === runLength) return found
+        index = found + run
+      }
+      return -1
+    }
+
+    function isMarkdownEscapableChar(character) {
+      return /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/.test(character)
+    }
+
+    function isMarkdownWordChar(character) {
+      return typeof character === 'string' && /[A-Za-z0-9_]/.test(character)
+    }
+
+    function markdownFenceStart(line) {
+      const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+      if (!match) return null
+      const marker = match[1]
+      if (marker[0] === '`' && match[2].includes('`')) return null
+      const info = match[2].trim()
+      return {
+        character: marker[0],
+        length: marker.length,
+        lang: info === '' ? '' : info.split(/\s+/)[0],
+      }
+    }
+
+    function markdownFenceIsClosing(line, fence) {
+      const pattern = new RegExp('^ {0,3}' + fence.character + '{' + fence.length + ',}[ \\t]*$')
+      return pattern.test(line)
+    }
+
+    function markdownHeadingMatch(line) {
+      const match = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/.exec(line)
+      if (!match) return null
+      return {
+        depth: match[1].length,
+        text: (match[2] ?? '').replace(/[ \t]+#+[ \t]*$/, ''),
+      }
+    }
+
+    function isMarkdownHorizontalRule(line) {
+      return /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(line)
+    }
+
+    function markdownBlockquoteContent(line) {
+      const match = /^ {0,3}> ?(.*)$/.exec(line)
+      return match ? match[1] : null
+    }
+
+    function markdownListItemMatch(line) {
+      const match = /^([ ]{0,3})([*+-]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(line)
+      if (!match) return null
+      const ordered = /^\d/.test(match[2])
+      return {
+        indent: match[1].length,
+        marker: match[2],
+        ordered,
+        start: ordered ? Number.parseInt(match[2], 10) : 1,
+        content: match[4],
+        contentIndent: match[1].length + match[2].length + 1,
+      }
+    }
+
+    function splitMarkdownTableRow(line) {
+      if (!line.includes('|')) return null
+      const trimmed = line.trim()
+      if (trimmed === '') return null
+      const cells = []
+      let current = ''
+      for (let index = 0; index < trimmed.length; index += 1) {
+        const character = trimmed[index]
+        if (character === '\\' && trimmed[index + 1] === '|') {
+          current += '\\|'
+          index += 1
+          continue
+        }
+        if (character === '|') {
+          cells.push(current)
+          current = ''
+          continue
+        }
+        current += character
+      }
+      cells.push(current)
+      if (trimmed.startsWith('|')) cells.shift()
+      let trailingBackslashes = 0
+      for (let index = trimmed.length - 2; index >= 0 && trimmed[index] === '\\'; index -= 1) {
+        trailingBackslashes += 1
+      }
+      if (trimmed.endsWith('|') && trailingBackslashes % 2 === 0) cells.pop()
+      return cells.map(cell => cell.trim())
+    }
+
+    function markdownTableDelimiterCells(line) {
+      const cells = splitMarkdownTableRow(line)
+      if (!cells || cells.length === 0) return null
+      const alignment = []
+      for (const cell of cells) {
+        if (!/^:?-+:?$/.test(cell)) return null
+        if (cell.startsWith(':') && cell.endsWith(':')) alignment.push('center')
+        else if (cell.endsWith(':')) alignment.push('right')
+        else if (cell.startsWith(':')) alignment.push('left')
+        else alignment.push(undefined)
+      }
+      return alignment
+    }
+
+    function markdownTableStart(lines, index) {
+      if (index + 1 >= lines.length) return null
+      const header = splitMarkdownTableRow(lines[index])
+      const alignment = markdownTableDelimiterCells(lines[index + 1])
+      if (!header || header.length === 0 || !alignment || alignment.length !== header.length) return null
+      return { header, alignment }
+    }
+
+    function findMatchingMarkdownDelimiter(source, openIndex, openChar, closeChar) {
+      let depth = 0
+      let index = openIndex
+      while (index < source.length) {
+        const character = source[index]
+        if (character === '\\') {
+          index += 2
+          continue
+        }
+        if (character === '`') {
+          const run = backtickRunAt(source, index)
+          const close = findClosingBackticks(source, index + run, run)
+          if (close >= 0) {
+            index = close + run
+            continue
+          }
+          index += run
+          continue
+        }
+        if (character === openChar) depth += 1
+        else if (character === closeChar) {
+          depth -= 1
+          if (depth === 0) return index
+        }
+        index += 1
+      }
+      return -1
+    }
+
+    function findClosingMarkdownMarker(source, start, marker) {
+      const single = marker.length === 1
+      const markerChar = marker[0]
+      let index = start
+      while (index < source.length) {
+        const character = source[index]
+        if (character === '\\') {
+          index += 2
+          continue
+        }
+        if (character === '`') {
+          const run = backtickRunAt(source, index)
+          const close = findClosingBackticks(source, index + run, run)
+          if (close >= 0) {
+            index = close + run
+            continue
+          }
+          index += run
+          continue
+        }
+        if (source.startsWith(marker, index)) {
+          if (single) {
+            if (source[index - 1] === markerChar || source[index + 1] === markerChar) {
+              index += 1
+              continue
+            }
+            if (markerChar === '_'
+              && isMarkdownWordChar(source[index - 1])
+              && isMarkdownWordChar(source[index + 1])) {
+              index += 1
+              continue
+            }
+          } else if (markerChar === '_') {
+            if (isMarkdownWordChar(source[index - 1])
+              && isMarkdownWordChar(source[index + marker.length])) {
+              index += marker.length
+              continue
+            }
+          }
+          return index
+        }
+        index += 1
+      }
+      return -1
+    }
+
+    function parseMarkdownDestination(destination) {
+      const value = destination.trim()
+      if (value === '') return ''
+      if (value.startsWith('<')) {
+        const close = value.indexOf('>')
+        return close > 0 ? value.slice(1, close).trim() : ''
+      }
+      for (let index = 0; index < value.length; index += 1) {
+        if (value[index] === '\\') {
+          index += 1
+          continue
+        }
+        if (/\s/.test(value[index])) return value.slice(0, index).trim()
+      }
+      return value
+    }
+
+    function parseMarkdownLinkAt(source, start) {
+      if (source[start] !== '[') return null
+      const close = findMatchingMarkdownDelimiter(source, start, '[', ']')
+      if (close < 0 || source[close + 1] !== '(') return null
+      const closeParen = findMatchingMarkdownDelimiter(source, close + 1, '(', ')')
+      if (closeParen < 0) return null
+      return {
+        label: source.slice(start + 1, close),
+        url: parseMarkdownDestination(source.slice(close + 2, closeParen)),
+        end: closeParen + 1,
+      }
+    }
+
+    function safeMarkdownUrl(url) {
+      const value = typeof url === 'string' ? url.trim() : ''
+      if (value === '' || /[\u0000-\u001f\u007f]/.test(value)) return ''
+      return /^(https?:|mailto:)/i.test(value) ? value : ''
+    }
+
+    function parseInlineMarkdown(source, options = {}) {
+      const text = typeof source === 'string' ? source : ''
+      const allowLinks = options.allowLinks !== false
+      const nodes = []
+      let buffer = ''
+      let index = 0
+      const flush = () => {
+        if (buffer !== '') {
+          nodes.push({ type: 'text', value: buffer })
+          buffer = ''
+        }
+      }
+      while (index < text.length) {
+        const character = text[index]
+        if (character === '\\' && index + 1 < text.length) {
+          const next = text[index + 1]
+          if (next === '\n') {
+            flush()
+            nodes.push({ type: 'hardBreak' })
+            index += 2
+            continue
+          }
+          if (isMarkdownEscapableChar(next)) {
+            buffer += next
+            index += 2
+            continue
+          }
+        }
+        if (character === '`') {
+          const run = backtickRunAt(text, index)
+          const close = findClosingBackticks(text, index + run, run)
+          if (close >= 0) {
+            flush()
+            let value = text.slice(index + run, close).replace(/\n/g, ' ')
+            if (value.length >= 2 && value.startsWith(' ') && value.endsWith(' ') && value.trim() !== '') {
+              value = value.slice(1, -1)
+            }
+            nodes.push({ type: 'code', value })
+            index = close + run
+            continue
+          }
+          buffer += text.slice(index, index + run)
+          index += run
+          continue
+        }
+        if (character === '\n') {
+          if (/ {2,}$/.test(buffer)) {
+            buffer = buffer.replace(/ {2,}$/, '')
+            flush()
+            nodes.push({ type: 'hardBreak' })
+          } else {
+            flush()
+            nodes.push({ type: 'softBreak' })
+          }
+          index += 1
+          continue
+        }
+        if (character === '!' && text[index + 1] === '[') {
+          const link = parseMarkdownLinkAt(text, index + 1)
+          if (link) {
+            flush()
+            nodes.push({ type: 'image', alt: link.label, url: link.url })
+            index = link.end
+            continue
+          }
+        }
+        if (character === '[' && allowLinks) {
+          const link = parseMarkdownLinkAt(text, index)
+          if (link) {
+            flush()
+            nodes.push({
+              type: 'link',
+              url: link.url,
+              children: parseInlineMarkdown(link.label, { allowLinks: false }),
+            })
+            index = link.end
+            continue
+          }
+        }
+        if (character === '<') {
+          const match = /^<((?:https?:\/\/|mailto:)[^\s<>]+)>/i.exec(text.slice(index))
+          if (match) {
+            flush()
+            nodes.push({
+              type: 'link',
+              url: match[1],
+              children: [{ type: 'text', value: match[1] }],
+            })
+            index += match[0].length
+            continue
+          }
+        }
+        if (character === '~' && text[index + 1] === '~') {
+          const close = findClosingMarkdownMarker(text, index + 2, '~~')
+          if (close >= 0) {
+            flush()
+            nodes.push({
+              type: 'strike',
+              children: parseInlineMarkdown(text.slice(index + 2, close), { allowLinks }),
+            })
+            index = close + 2
+            continue
+          }
+          buffer += '~~'
+          index += 2
+          continue
+        }
+        if (character === '*' || character === '_') {
+          let run = 1
+          while (run < 3 && text[index + run] === character) run += 1
+          const marker = character.repeat(run)
+          const openerBlocked = character === '_'
+            && isMarkdownWordChar(text[index - 1])
+            && isMarkdownWordChar(text[index + run])
+          if (!openerBlocked) {
+            const close = findClosingMarkdownMarker(text, index + run, marker)
+            if (close >= 0) {
+              flush()
+              const children = parseInlineMarkdown(text.slice(index + run, close), { allowLinks })
+              if (run === 3) {
+                nodes.push({ type: 'strong', children: [{ type: 'emphasis', children }] })
+              } else {
+                nodes.push({ type: run === 2 ? 'strong' : 'emphasis', children })
+              }
+              index = close + run
+              continue
+            }
+          }
+          buffer += marker
+          index += run
+          continue
+        }
+        buffer += character
+        index += 1
+      }
+      flush()
+      return nodes
+    }
+
+    function markdownLineStartsBlock(lines, index) {
+      const line = lines[index]
+      return Boolean(
+        markdownFenceStart(line)
+        || markdownHeadingMatch(line)
+        || isMarkdownHorizontalRule(line)
+        || markdownBlockquoteContent(line) !== null
+        || markdownListItemMatch(line)
+        || markdownTableStart(lines, index),
+      )
+    }
+
+    function parseMarkdownListBlock(lines, startIndex) {
+      const first = markdownListItemMatch(lines[startIndex])
+      if (!first) {
+        return {
+          block: { type: 'list', ordered: false, start: 1, items: [] },
+          next: startIndex + 1,
+        }
+      }
+      const baseIndent = first.indent
+      const ordered = first.ordered
+      const start = first.start
+      const items = []
+      let index = startIndex
+      let current = null
+      let contentIndent = 0
+      const finishItem = () => {
+        if (current === null) return
+        while (current.length > 0 && isMarkdownBlankLine(current[current.length - 1])) current.pop()
+        items.push(parseMarkdownBlocksFromLines(current))
+        current = null
+      }
+      while (index < lines.length) {
+        const line = lines[index]
+        const marker = markdownListItemMatch(line)
+        if (marker) {
+          if (marker.indent === baseIndent) {
+            if (marker.ordered !== ordered) break
+            finishItem()
+            current = [marker.content]
+            contentIndent = marker.contentIndent
+            index += 1
+            continue
+          }
+          if (marker.indent > baseIndent) {
+            if (current === null) break
+            current.push(stripLeadingColumns(line, contentIndent))
+            index += 1
+            continue
+          }
+          break
+        }
+        if (isMarkdownBlankLine(line)) {
+          let lookahead = index
+          while (lookahead < lines.length && isMarkdownBlankLine(lines[lookahead])) lookahead += 1
+          if (lookahead >= lines.length) break
+          const next = lines[lookahead]
+          const nextMarker = markdownListItemMatch(next)
+          if (nextMarker && nextMarker.indent >= baseIndent) {
+            if (current === null) break
+            for (let blank = index; blank < lookahead; blank += 1) current.push('')
+            index = lookahead
+            continue
+          }
+          if (countLeadingColumns(next) > baseIndent) {
+            if (current === null) break
+            for (let blank = index; blank < lookahead; blank += 1) current.push('')
+            index = lookahead
+            continue
+          }
+          break
+        }
+        if (current !== null && countLeadingColumns(line) > baseIndent) {
+          current.push(stripLeadingColumns(line, contentIndent))
+          index += 1
+          continue
+        }
+        break
+      }
+      finishItem()
+      return {
+        block: { type: 'list', ordered, start, items },
+        next: index,
+      }
+    }
+
+    function parseMarkdownBlocksFromLines(lines) {
+      const blocks = []
+      let index = 0
+      while (index < lines.length) {
+        const line = lines[index]
+        if (isMarkdownBlankLine(line)) {
+          index += 1
+          continue
+        }
+        const fence = markdownFenceStart(line)
+        if (fence) {
+          const content = []
+          index += 1
+          while (index < lines.length) {
+            if (markdownFenceIsClosing(lines[index], fence)) {
+              index += 1
+              break
+            }
+            content.push(lines[index])
+            index += 1
+          }
+          blocks.push({ type: 'code', lang: fence.lang, value: content.join('\n') })
+          continue
+        }
+        const heading = markdownHeadingMatch(line)
+        if (heading) {
+          blocks.push({
+            type: 'heading',
+            depth: heading.depth,
+            children: parseInlineMarkdown(heading.text),
+          })
+          index += 1
+          continue
+        }
+        if (isMarkdownHorizontalRule(line)) {
+          blocks.push({ type: 'hr' })
+          index += 1
+          continue
+        }
+        if (markdownBlockquoteContent(line) !== null) {
+          const quoteLines = []
+          while (index < lines.length) {
+            const content = markdownBlockquoteContent(lines[index])
+            if (content === null) break
+            quoteLines.push(content)
+            index += 1
+          }
+          blocks.push({
+            type: 'blockquote',
+            children: parseMarkdownBlocksFromLines(quoteLines),
+          })
+          continue
+        }
+        if (markdownListItemMatch(line)) {
+          const list = parseMarkdownListBlock(lines, index)
+          blocks.push(list.block)
+          index = list.next
+          continue
+        }
+        const tableStart = markdownTableStart(lines, index)
+        if (tableStart) {
+          const rows = []
+          let rowIndex = index + 2
+          while (rowIndex < lines.length) {
+            const rowLine = lines[rowIndex]
+            if (isMarkdownBlankLine(rowLine) || !rowLine.includes('|')) break
+            const cells = splitMarkdownTableRow(rowLine)
+            if (!cells) break
+            rows.push(cells)
+            rowIndex += 1
+          }
+          blocks.push({
+            type: 'table',
+            align: tableStart.alignment,
+            header: tableStart.header.map(cell => parseInlineMarkdown(cell)),
+            rows: rows.map((cells) => {
+              const normalized = []
+              for (let column = 0; column < tableStart.header.length; column += 1) {
+                normalized.push(parseInlineMarkdown(cells[column] ?? ''))
+              }
+              return normalized
+            }),
+          })
+          index = rowIndex
+          continue
+        }
+        const paragraphLines = [line]
+        index += 1
+        while (index < lines.length) {
+          const next = lines[index]
+          if (isMarkdownBlankLine(next)) break
+          if (markdownLineStartsBlock(lines, index)) break
+          paragraphLines.push(next)
+          index += 1
+        }
+        blocks.push({
+          type: 'paragraph',
+          children: parseInlineMarkdown(paragraphLines.join('\n')),
+        })
+      }
+      return blocks
+    }
+
+    function parseMarkdownBlocks(source) {
+      return parseMarkdownBlocksFromLines(normalizeMarkdownSource(source).split('\n'))
+    }
+
+    function markdownInlineText(nodes, options = {}) {
+      let result = ''
+      for (const node of nodes) {
+        switch (node.type) {
+          case 'text':
+          case 'code':
+            result += node.value
+            break
+          case 'strong':
+          case 'emphasis':
+          case 'strike':
+            result += markdownInlineText(node.children, options)
+            break
+          case 'link': {
+            const label = markdownInlineText(node.children, options)
+            const url = options.includeLinkUrls === true ? safeMarkdownUrl(node.url) : ''
+            if (url === '' || url === label) result += label
+            else result += label === '' ? url : `${label} (${url})`
+            break
+          }
+          case 'image': {
+            const alt = node.alt || ''
+            const url = options.includeLinkUrls === true ? safeMarkdownUrl(node.url) : ''
+            if (url !== '' && /^https?:\/\//i.test(url)) {
+              result += alt === '' ? url : (alt === url ? alt : `${alt} (${url})`)
+            } else {
+              result += alt
+            }
+            break
+          }
+          case 'softBreak':
+            result += ' '
+            break
+          case 'hardBreak':
+            result += '\n'
+            break
+          default:
+            break
+        }
+      }
+      return result
+    }
+
+    function markdownBlocksText(blocks, options = {}) {
+      const parts = []
+      for (const block of blocks) {
+        switch (block.type) {
+          case 'paragraph':
+          case 'heading':
+            parts.push(markdownInlineText(block.children, options))
+            break
+          case 'code':
+            parts.push(block.value)
+            break
+          case 'blockquote': {
+            const value = markdownBlocksText(block.children, options)
+            if (value !== '') parts.push(value)
+            break
+          }
+          case 'list': {
+            const items = block.items
+              .map((item, itemIndex) => {
+                const value = markdownBlocksText(item, options)
+                if (options.includeListMarkers !== true) return value
+                const start = block.start ?? 1
+                const marker = block.ordered ? `${start + itemIndex}. ` : '• '
+                if (value === '') return marker.trimEnd()
+                const lines = value.split('\n')
+                const continuation = lines.length > 1
+                  ? `\n${lines.slice(1).map(line => `  ${line}`).join('\n')}`
+                  : ''
+                return `${marker}${lines[0]}${continuation}`
+              })
+              .filter(value => value !== '')
+            if (items.length > 0) parts.push(items.join('\n'))
+            break
+          }
+          case 'table': {
+            const rows = [block.header, ...block.rows]
+              .map(row => row.map(cell => markdownInlineText(cell, options)).join(' '))
+            if (rows.length > 0) parts.push(rows.join('\n'))
+            break
+          }
+          default:
+            break
+        }
+      }
+      return parts.filter(part => part !== '').join(options.preserveBlockBreaks === true ? '\n\n' : '\n')
+    }
+
+    function markdownPlainText(source) {
+      return markdownBlocksText(parseMarkdownBlocks(source))
+    }
+
+    function markdownNotePlainText(source) {
+      return markdownBlocksText(parseMarkdownBlocks(source), {
+        includeListMarkers: true,
+        includeLinkUrls: true,
+        preserveBlockBreaks: true,
+      })
+    }
+
+    let markdownGraphemeSegmenter
+    function splitMarkdownGraphemes(text) {
+      if (markdownGraphemeSegmenter === undefined) {
+        markdownGraphemeSegmenter = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+          ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+          : null
+      }
+      if (markdownGraphemeSegmenter === null) return Array.from(text)
+      return Array.from(markdownGraphemeSegmenter.segment(text), part => part.segment)
+    }
+
+    function truncateMarkdownSummary(text, limit) {
+      const characters = splitMarkdownGraphemes(text)
+      if (characters.length <= limit) return text
+      return `${characters.slice(0, limit).join('')}…`
+    }
+
+    function decisionSummary(decision) {
+      const note = typeof decision.note === 'string' ? decision.note.trim() : ''
+      if (note !== '') {
+        const plain = markdownNotePlainText(note).trim()
+        return { hasNote: true, text: plain === '' ? note : plain }
+      }
+      const raw = typeof decision.text === 'string' ? decision.text : ''
+      const plain = markdownPlainText(raw).replace(/\s+/g, ' ').trim()
+      const fallback = raw.replace(/\s+/g, ' ').trim()
+      return {
+        hasNote: false,
+        text: truncateMarkdownSummary(plain === '' ? fallback : plain, 50),
+      }
+    }
+
+    function renderMarkdownInline(nodes, keyPrefix, options = {}) {
+      return nodes.map((node, index) => {
+        const key = `${keyPrefix}-${index}`
+        if (node.type === 'text') return node.value
+        if (node.type === 'code') {
+          return h('code', { key, style: markdownInlineCodeStyle }, node.value)
+        }
+        if (node.type === 'strong') {
+          return h('strong', { key, style: { fontWeight: 600 } }, renderMarkdownInline(node.children, key, options))
+        }
+        if (node.type === 'emphasis') {
+          return h('em', { key }, renderMarkdownInline(node.children, key, options))
+        }
+        if (node.type === 'strike') {
+          return h('s', { key, style: { textDecoration: 'line-through' } }, renderMarkdownInline(node.children, key, options))
+        }
+        if (node.type === 'softBreak') return ' '
+        if (node.type === 'hardBreak') return h('br', { key })
+        if (node.type === 'image') {
+          const url = safeMarkdownUrl(node.url)
+          if (url !== '' && /^https?:\/\//i.test(url)) {
+            if (options.insideLink === true) return node.alt || url
+            return h('a', {
+              key,
+              href: url,
+              target: '_blank',
+              rel: 'noreferrer noopener',
+              title: url,
+              style: markdownLinkStyle,
+            }, node.alt || url)
+          }
+          return node.alt || ''
+        }
+        if (node.type === 'link') {
+          const url = safeMarkdownUrl(node.url)
+          const children = renderMarkdownInline(node.children, key, { insideLink: true })
+          if (url === '') return h('span', { key }, children)
+          return h('a', {
+            key,
+            href: url,
+            target: '_blank',
+            rel: 'noreferrer noopener',
+            title: url,
+            style: markdownLinkStyle,
+          }, children)
+        }
+        return null
+      }).filter(item => item !== null)
+    }
+
+    function renderMarkdownBlocks(blocks, keyPrefix) {
+      return blocks.map((block, index) => {
+        const key = `${keyPrefix}-${index}`
+        if (block.type === 'paragraph') {
+          return h('p', { key, style: { margin: 0 } }, renderMarkdownInline(block.children, key))
+        }
+        if (block.type === 'heading') {
+          return h('div', {
+            key,
+            role: 'heading',
+            'aria-level': block.depth,
+            style: {
+              fontSize: markdownHeadingSizes[block.depth - 1] ?? '13px',
+              fontWeight: 600,
+              lineHeight: '1.4',
+              color: 'var(--dsw-alias-label-primary)',
+            },
+          }, renderMarkdownInline(block.children, key))
+        }
+        if (block.type === 'code') {
+          return h('pre', { key, style: markdownBlockCodeStyle }, h('code', null, block.value))
+        }
+        if (block.type === 'blockquote') {
+          return h('div', {
+            key,
+            style: {
+              paddingLeft: '10px',
+              borderLeft: '3px solid var(--dsw-alias-border-l2)',
+              color: 'var(--dsw-alias-label-secondary)',
+            },
+          }, h('div', {
+            style: { display: 'flex', flexDirection: 'column', gap: '6px' },
+          }, renderMarkdownBlocks(block.children, `${key}-quote`)))
+        }
+        if (block.type === 'list') {
+          const listTag = block.ordered ? 'ol' : 'ul'
+          return h(listTag, {
+            key,
+            start: block.ordered && block.start !== 1 ? block.start : undefined,
+            style: {
+              margin: 0,
+              paddingLeft: '22px',
+              listStylePosition: 'outside',
+              listStyleType: block.ordered ? 'decimal' : 'disc',
+            },
+          }, block.items.map((itemBlocks, itemIndex) => h('li', {
+            key: `${key}-item-${itemIndex}`,
+            style: { marginTop: itemIndex === 0 ? 0 : '4px' },
+          }, h('div', {
+            style: { display: 'flex', flexDirection: 'column', gap: '4px' },
+          }, renderMarkdownBlocks(itemBlocks, `${key}-item-${itemIndex}`)))))
+        }
+        if (block.type === 'table') {
+          const renderRow = (cells, isHeader, rowKey) => h('tr', { key: rowKey },
+            cells.map((cell, column) => h(isHeader ? 'th' : 'td', {
+              key: `${rowKey}-cell-${column}`,
+              style: {
+                padding: '6px 9px',
+                border: '1px solid var(--dsw-alias-border-l2)',
+                textAlign: block.align[column] || 'left',
+                verticalAlign: 'top',
+                fontWeight: isHeader ? 600 : 400,
+                background: isHeader ? 'var(--dsw-alias-card-fill)' : undefined,
+              },
+            }, renderMarkdownInline(cell, `${rowKey}-cell-${column}`))))
+          return h('div', { key, style: { overflowX: 'auto' } },
+            h('table', {
+              style: {
+                borderCollapse: 'collapse',
+                borderSpacing: 0,
+                width: '100%',
+                fontSize: '12px',
+                lineHeight: '1.5',
+              },
+            },
+            h('thead', null, renderRow(block.header, true, `${key}-head`)),
+            h('tbody', null, block.rows.map((cells, rowIndex) => renderRow(cells, false, `${key}-row-${rowIndex}`)))))
+        }
+        if (block.type === 'hr') {
+          return h('div', {
+            key,
+            role: 'separator',
+            style: { height: '1px', background: 'var(--dsw-alias-border-l2)' },
+          })
+        }
+        return null
+      }).filter(item => item !== null)
+    }
+
+    function renderMarkdown(source) {
+      const blocks = parseMarkdownBlocks(source)
+      if (blocks.length === 0) return null
+      return h('div', { style: markdownBodyStyle }, renderMarkdownBlocks(blocks, 'markdown'))
+    }
+
     function SessionDetails({ row, view, isSide, parentId, parentTitle, parentArchived = false, projection, cm, t }) {
       const [draft, setDraft] = React.useState('')
       const [busy, setBusy] = React.useState(false)
@@ -764,6 +1737,7 @@ window.__ModuleLoader__.load({
       const [adoptingId, setAdoptingId] = React.useState(null)
       const [adoptedIds, setAdoptedIds] = React.useState({})
       const [adoptNotice, setAdoptNotice] = React.useState('')
+      const [openDecisions, setOpenDecisions] = React.useState({})
 
       async function addDecision() {
         const text = draft.trim()
@@ -795,6 +1769,10 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function toggleDecision(id) {
+        setOpenDecisions(current => ({ ...current, [id]: !current[id] }))
+      }
+
       const decisions = view.decisions
       const projectionState = projection ? projection.state : undefined
       const projectionError = projection && projection.error && projection.error.message
@@ -807,44 +1785,75 @@ window.__ModuleLoader__.load({
           : decisions.length === 0
             ? h('div', { style: metaStyle }, t('noDecisions'))
             : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '20px' } },
-              decisions.map((decision, index) => h('div', {
-                key: decision.id,
-                style: decisionCardStyle,
-              },
-              h('div', { style: decisionCardHeaderStyle },
-                h('span', { style: decisionCardLabelStyle }, `${t('decisionEntryLabel')} #${index + 1}`),
-                decision.pending
-                  ? h('span', { style: { ...badgeStyle, color: 'var(--dsw-alias-state-business-primary)' } }, t('decisionPending'))
-                  : null,
-              ),
-              decision.note
-                ? h(React.Fragment, null,
-                  h('div', null,
-                    h('div', { style: { ...decisionCardLabelStyle, marginBottom: '6px' } }, t('decisionNoteLabel')),
-                    h('div', { style: decisionBodyStyle }, decision.note),
+              decisions.map((decision, index) => {
+                const expanded = openDecisions[decision.id] === true
+                const summary = decisionSummary(decision)
+                return h('div', {
+                  key: decision.id,
+                  style: decisionCardStyle,
+                },
+                h('button', {
+                  type: 'button',
+                  onClick: () => toggleDecision(decision.id),
+                  'aria-expanded': expanded ? 'true' : 'false',
+                  style: decisionSummaryButtonStyle,
+                },
+                h('span', { style: decisionSummaryHeaderStyle },
+                  h('span', { style: decisionCardLabelStyle }, `${t('decisionEntryLabel')} #${index + 1}`),
+                  h('span', { style: decisionToggleHintStyle },
+                    expanded ? t('decisionCollapse') : t('decisionExpand'),
+                    h('span', { style: decisionChevronStyle, 'aria-hidden': 'true' }, expanded ? '▾' : '▸'),
                   ),
-                  h('div', { role: 'separator', style: decisionDividerStyle }),
+                ),
+                !expanded && summary.text !== ''
+                  ? h('span', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                    summary.hasNote
+                      ? h('span', { style: decisionCardLabelStyle }, t('decisionNoteLabel'))
+                      : null,
+                    h('span', { style: decisionSummaryTextStyle }, summary.text),
+                  )
+                  : null,
+                ),
+                expanded
+                  ? h('div', { style: decisionExpandedStyle },
+                    decision.pending
+                      ? h('div', {
+                        style: { display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' },
+                      }, h('span', {
+                        style: { ...badgeStyle, color: 'var(--dsw-alias-state-business-primary)' },
+                      }, t('decisionPending')))
+                      : null,
+                    decision.note
+                      ? h(React.Fragment, null,
+                        h('div', null,
+                          h('div', { style: { ...decisionCardLabelStyle, marginBottom: '6px' } }, t('decisionNoteLabel')),
+                          renderMarkdown(decision.note),
+                        ),
+                        h('div', { role: 'separator', style: decisionDividerStyle }),
+                      )
+                      : null,
+                    decision.originMessageId
+                      ? h('div', { style: { ...decisionCardLabelStyle, marginBottom: '6px' } }, t('answerPreviewLabel'))
+                      : null,
+                    renderMarkdown(decision.text),
+                    isSide && parentId
+                      ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', marginTop: '12px', flexWrap: 'wrap' } },
+                        adoptedIds[decision.id] === true
+                          ? h('span', { style: badgeStyle }, t('adopted'))
+                          : parentArchived
+                            ? null
+                            : h(Button, {
+                              onClick: () => adoptDecision(decision),
+                              disabled: adoptingId !== null,
+                              title: parentTitle ? `${t('adoptHint')} (${parentTitle})` : t('adoptHint'),
+                              style: adoptButtonStyle,
+                            }, adoptingId === decision.id ? t('adopting') : t('adopt'))
+                      )
+                      : null,
+                  )
+                  : null,
                 )
-                : null,
-              decision.originMessageId
-                ? h('div', { style: { ...decisionCardLabelStyle, marginBottom: '6px' } }, t('answerPreviewLabel'))
-                : null,
-              h('div', { style: decisionBodyStyle }, decision.text),
-              isSide && parentId
-                ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', marginTop: '12px', flexWrap: 'wrap' } },
-                  adoptedIds[decision.id] === true
-                    ? h('span', { style: badgeStyle }, t('adopted'))
-                    : parentArchived
-                      ? null
-                      : h(Button, {
-                        onClick: () => adoptDecision(decision),
-                        disabled: adoptingId !== null,
-                        title: parentTitle ? `${t('adoptHint')} (${parentTitle})` : t('adoptHint'),
-                        style: adoptButtonStyle,
-                      }, adoptingId === decision.id ? t('adopting') : t('adopt'))
-                )
-                : null,
-              )),
+              })
             )
       return h('div', { style: { marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--dsw-alias-border-l2)' } },
         h('div', { style: { fontSize: '13px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)', marginBottom: '10px' } }, t('decisions')),
@@ -2100,9 +3109,18 @@ window.__ModuleLoader__.load({
       }, PanelIcon)), 'conversation-manager: sidebar panel')
     }
 
+    const testHooks = {
+      parseMarkdownBlocks,
+      parseInlineMarkdown,
+      markdownPlainText,
+      decisionSummary,
+      safeMarkdownUrl,
+    }
+    const testMode = typeof window !== 'undefined' && window.__DSH_CONVERSATION_MANAGER_TEST__ === true
     return {
       inject: ['slots', 'sessions', 'uiWorkspace', 'layout', 'remote', 'remote.commands', 'locale'],
       apply,
+      ...(testMode ? { __test: testHooks } : {}),
     }
   },
 })

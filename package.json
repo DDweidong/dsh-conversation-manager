@@ -1,6 +1,6 @@
 {
   "name": "@ddweidong/dsh-conversation-manager",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "把会话整理成主线与旁支，命名并归档旁支，把 AI 回答添加为带可选备注的决策，创建继承所选上下文的记忆会话，并手动压缩上下文、保留最近 N 轮。",
   "license": "MIT",
   "author": "DDweidong (https://github.com/DDweidong)",

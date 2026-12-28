@@ -4,6 +4,7 @@ import vm from 'node:vm'
 
 let loaded
 const window = {
+  __DSH_CONVERSATION_MANAGER_TEST__: true,
   __ModuleLoader__: {
     load(config) {
       loaded = config
@@ -33,6 +34,7 @@ const plugin = loaded.factory(name => {
 assert.equal(typeof plugin.apply, 'function')
 assert.ok(Array.isArray(plugin.inject))
 assert.ok(plugin.inject.includes('layout'))
+assert.ok(plugin.__test && typeof plugin.__test.markdownPlainText === 'function')
 
 const registrations = []
 const commands = []
@@ -164,5 +166,83 @@ await assert.rejects(
   /branchDirectionTooLong/,
 )
 assert.equal(commands.length, branchCommandsBeforeLong)
+
+const markdown = plugin.__test
+assert.equal(
+  markdown.markdownPlainText('**粗体** 和 `code` 以及 [链接](https://example.com)'),
+  '粗体 和 code 以及 链接',
+)
+const markdownSample = [
+  '# 标题',
+  '',
+  '- 一',
+  '  - 子项',
+  '- 二',
+  '',
+  '| 列 | 值 |',
+  '| --- | ---: |',
+  '| A | **1** |',
+  '',
+  '```js',
+  'const x = 1',
+  '```',
+].join('\n')
+const markdownBlocks = markdown.parseMarkdownBlocks(markdownSample)
+assert.equal(Array.from(markdownBlocks).map(block => block.type).join(','), 'heading,list,table,code')
+assert.equal(markdownBlocks[0].depth, 1)
+assert.equal(markdownBlocks[1].items.length, 2)
+assert.ok(markdownBlocks[1].items[0].some(block => block.type === 'list'))
+assert.equal(markdownBlocks[2].align[0], undefined)
+assert.equal(markdownBlocks[2].align[1], 'right')
+assert.equal(markdownBlocks[3].lang, 'js')
+assert.equal(markdownBlocks[3].value, 'const x = 1')
+assert.equal(markdown.parseMarkdownBlocks('| A | B |\n| - | -: |\n| 1 | 2 |')[0].type, 'table')
+assert.ok(markdownSample && markdown.markdownPlainText(markdownSample).includes('子项'))
+assert.equal(markdown.markdownPlainText('`**literal**`'), '**literal**')
+assert.equal(markdown.markdownPlainText('snake_case'), 'snake_case')
+assert.equal(markdown.markdownPlainText('这是_斜体_内容'), '这是斜体内容')
+assert.equal(markdown.markdownPlainText('**粗体 *斜体* 结束**'), '粗体 斜体 结束')
+assert.equal(markdown.markdownPlainText('~~删除~~'), '删除')
+assert.equal(markdown.markdownPlainText('> 引用 **重点**'), '引用 重点')
+assert.equal(markdown.markdownPlainText('第一行  \n第二行'), '第一行\n第二行')
+assert.equal(markdown.markdownPlainText('![图示](https://example.com/a.png)'), '图示')
+const inlineNodes = markdown.parseInlineMarkdown('这是**重点**内容')
+assert.ok(inlineNodes.some(node => node.type === 'strong'))
+const summaryWithNote = markdown.decisionSummary({
+  text: '不应显示的正文',
+  note: `**${'注'.repeat(80)}**`,
+})
+assert.equal(summaryWithNote.hasNote, true)
+assert.equal(summaryWithNote.text, '注'.repeat(80))
+const summaryWithoutNote = markdown.decisionSummary({
+  text: `**${'字'.repeat(60)}**`,
+})
+assert.equal(summaryWithoutNote.hasNote, false)
+assert.equal(summaryWithoutNote.text, `${'字'.repeat(50)}…`)
+assert.equal(markdown.decisionSummary({ text: '**短内容**' }).text, '短内容')
+assert.equal(
+  markdown.decisionSummary({
+    text: '正文',
+    note: '1. 第一步\n2. 第二步\n\n- 无编号项\n\n见 [文档](https://example.com/docs)',
+  }).text,
+  '1. 第一步\n2. 第二步\n\n• 无编号项\n\n见 文档 (https://example.com/docs)',
+)
+assert.equal(markdown.decisionSummary({ text: '正文', note: '看 [这里](javascript:alert(1))' }).text, '看 这里')
+assert.equal(markdown.decisionSummary({ text: '正文', note: '<https://example.com>' }).text, 'https://example.com')
+assert.equal(
+  markdown.decisionSummary({ text: '正文', note: '![图](https://example.com/a.png)' }).text,
+  '图 (https://example.com/a.png)',
+)
+assert.equal(
+  markdown.decisionSummary({ text: '见 [文档](https://example.com/docs)' }).text,
+  '见 文档',
+)
+const familyEmoji = '👨‍👩‍👧‍👦'
+assert.equal(markdown.decisionSummary({ text: familyEmoji.repeat(20) }).text, familyEmoji.repeat(20))
+assert.equal(markdown.decisionSummary({ text: familyEmoji.repeat(51) }).text, `${familyEmoji.repeat(50)}…`)
+assert.equal(markdown.safeMarkdownUrl('https://example.com'), 'https://example.com')
+assert.equal(markdown.safeMarkdownUrl('mailto:person@example.com'), 'mailto:person@example.com')
+assert.equal(markdown.safeMarkdownUrl('javascript:alert(1)'), '')
+assert.equal(markdown.safeMarkdownUrl('data:text/html,<script>alert(1)</script>'), '')
 
 console.log('conversation-manager client smoke checks passed')
