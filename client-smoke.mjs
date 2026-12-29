@@ -113,6 +113,7 @@ const names = registrations.map(item => `${item.name}:${item.options.key ?? item
 assert.ok(names.includes('main:conversation-manager'))
 assert.ok(names.includes('sidebar.panellist:conversation-manager'))
 assert.ok(names.includes('conversation.chat.user-actions:conversation-manager-branch'))
+assert.ok(names.includes('conversation.chat.user-actions:conversation-manager-user-decision'))
 assert.ok(names.includes('conversation.chat.assistant-actions:conversation-manager-branch'))
 assert.ok(names.includes('conversation.chat.assistant-actions:conversation-manager-decision'))
 assert.ok(names.includes('conversation.session.header.actions:conversation-manager-actions'))
@@ -125,6 +126,8 @@ const main = registrations.find(item => item.name === 'main')
 const injected = main.options.inject?.() ?? {}
 assert.ok(typeof injected.cm?.runCommand === 'function')
 assert.ok(typeof injected.cm?.addDecisionFromMessage === 'function')
+assert.ok(typeof injected.cm?.addDecisionFromUserMessage === 'function')
+assert.ok(typeof injected.cm?.markDecisionFromMessage === 'function')
 assert.ok(typeof injected.cm?.useWorkspaceArchiveFilter === 'function')
 assert.ok(typeof injected.cm?.getCompactionPolicy === 'function')
 assert.ok(typeof injected.cm?.archiveSideSession === 'function')
@@ -145,6 +148,12 @@ assert.equal(await injected.cm.compact('session-1', 5), 'session-new')
 assert.equal(commands.at(-1).line, '/cm-compact {"turns":5}')
 assert.equal(await injected.cm.compact('session-1'), 'session-new')
 assert.equal(commands.at(-1).line, '/cm-compact')
+assert.equal(await injected.cm.addDecisionFromMessage('session-1', 'message-1', 'why'), 'session-new')
+assert.equal(commands.at(-1).line, '/cm-decide-message {"messageId":"message-1","note":"why"}')
+assert.equal(await injected.cm.addDecisionFromUserMessage('session-1', 'message-2', 'from user'), 'session-new')
+assert.equal(commands.at(-1).line, '/cm-decide-user-message {"messageId":"message-2","note":"from user"}')
+assert.equal(await injected.cm.markDecisionFromMessage('session-1', 'message-3'), 'session-new')
+assert.equal(commands.at(-1).line, '/cm-mark-message {"messageId":"message-3"}')
 await injected.cm.archiveSideSession('side-1')
 await injected.cm.unarchiveSideSession('side-1')
 assert.deepEqual(archiveCalls, [['archive', 'side-1'], ['unarchive', 'side-1']])
@@ -244,5 +253,40 @@ assert.equal(markdown.safeMarkdownUrl('https://example.com'), 'https://example.c
 assert.equal(markdown.safeMarkdownUrl('mailto:person@example.com'), 'mailto:person@example.com')
 assert.equal(markdown.safeMarkdownUrl('javascript:alert(1)'), '')
 assert.equal(markdown.safeMarkdownUrl('data:text/html,<script>alert(1)</script>'), '')
+let decisionTypes = markdown.decisionTypesForMessage({
+  decisions: [
+    { id: 'a', decisionType: 'action', originMessageId: 'm1' },
+    { id: 'b', decisionType: 'mark', originMessageId: 'm1' },
+    { id: 'c', decisionType: 'mark', originMessageId: 'm2' },
+  ],
+}, 'm1')
+assert.equal(decisionTypes.action, true)
+assert.equal(decisionTypes.mark, true)
+decisionTypes = markdown.decisionTypesForMessage({
+  decisions: [{ id: 'a', originMessageId: 'm1' }],
+}, 'm1')
+assert.equal(decisionTypes.action, true)
+assert.equal(decisionTypes.mark, false)
+decisionTypes = markdown.decisionTypesForMessage(undefined, 'm1')
+assert.equal(decisionTypes.action, false)
+assert.equal(decisionTypes.mark, false)
+const labelFor = key => `label:${key}`
+assert.equal(markdown.decisionAddedLabel({ action: true, mark: false }, labelFor), 'label:decisionAddedAction')
+assert.equal(markdown.decisionAddedLabel({ action: false, mark: true }, labelFor), 'label:decisionAddedMark')
+assert.equal(markdown.decisionAddedLabel({ action: true, mark: true }, labelFor), 'label:decisionAdded')
+assert.equal(markdown.decisionAddedLabel({ action: false, mark: false }, labelFor), '')
+assert.equal(markdown.userMessageText({
+  nodes: {
+    values: () => [{
+      kind: 'user',
+      data: {
+        kind: 'user',
+        messageId: 'user-1',
+        content: [{ type: 'text', text: '  A user message  ' }],
+      },
+    }],
+  },
+}, 'user-1'), 'A user message')
+assert.equal(markdown.userMessageText({ nodes: { values: () => [] } }, 'missing'), '')
 
 console.log('conversation-manager client smoke checks passed')

@@ -54,8 +54,19 @@ window.__ModuleLoader__.load({
       decisionFromAnswer: '添加为决策',
       decisionFromAnswerTitle: '把这条回答添加为决策',
       decisionFromAnswerHelp: '这条 AI 回答会作为决策正文记录下来，不需要重新输入。',
-      decisionFromAnswerNotice: '确认后会先作为待处理上下文，在下一次模型步骤带入。',
+      decisionFromUserTitle: '把这条用户消息添加为决策',
+      decisionFromUserHelp: '这条用户消息会作为决策正文；请选择处理方式。',
+      decisionModeLabel: '处理方式',
+      decisionModeAction: '作为待办',
+      decisionModeMark: '仅标记',
+      decisionModeActionHint: '复制原文并排入下一次模型步骤；模型读取后成为正式决策。上下文会多出一份完整副本。',
+      decisionModeMarkHint: '直接保存决策记录，并追加一条带原文片段的短标记让模型知道；不复制全文，也不会立即开始新任务。',
+      decisionConfirmAction: '添加为待办',
+      decisionConfirmMark: '仅标记',
+      decisionAddedAction: '已添加：作为待办',
+      decisionAddedMark: '已添加：仅标记',
       answerPreviewLabel: '回答内容',
+      userMessageLabel: '用户消息',
       decisionNoteOptional: '备注（可选）',
       decisionNotePlaceholder: '补充理由、范围或注意点（会随决策一起带入模型）',
       decisionNoteLabel: '备注',
@@ -130,7 +141,7 @@ window.__ModuleLoader__.load({
       memoryBlankHint: '这个会话还没有开始对话，交接内容可能只有决策或为空。',
       dismiss: '稍后',
       running: '运行中',
-      managerHelp: '本页按工作区分组显示所有工作区的会话，并跟随侧栏工作区视图选项中的归档筛选。未开始对话的空白新会话默认不列出（当前正在查看的除外）；带有决策或待处理记忆的会话仍会保留。在任意消息上点“开旁支”，填写讨论方向后创建侧旁支，标题带创建时间；每条旁支行可单独归档或取消归档。在 AI 回答的操作栏点“添加为决策”，可附备注；也可在会话的“决策”区域手动记录，或把旁支决策“采用到主线”。决策卡片默认收起：有备注时显示完整备注（纯文本，保留列表编号/项目符号和链接地址）；没有备注时显示正文前 50 字（去掉 Markdown 标记的纯文本）；点开后按 Markdown 排版显示，存储的文本不变。标题栏提供带记忆新建和手动压缩；旁支不能再次开旁支。',
+      managerHelp: '本页按工作区分组显示所有工作区的会话，并跟随侧栏工作区视图选项中的归档筛选。未开始对话的空白新会话默认不列出（当前正在查看的除外）；带有决策或待处理记忆的会话仍会保留。在任意消息上点“开旁支”，填写讨论方向后创建侧旁支，标题带创建时间；每条旁支行可单独归档或取消归档。在 AI 回答或用户消息的操作栏点“添加为决策”，选择“作为待办”或“仅标记”，可附备注，选项会显示处理说明，悬停可切换查看；也可在会话的“决策”区域手动记录，或把旁支决策“采用到主线”。决策卡片默认收起：有备注时显示完整备注（纯文本，保留列表编号/项目符号和链接地址）；没有备注时显示正文前 50 字（去掉 Markdown 标记的纯文本）；点开后按 Markdown 排版显示，存储的文本不变。标题栏提供带记忆新建和手动压缩；旁支不能再次开旁支。',
       titleFallback: '未命名对话',
     }
 
@@ -177,8 +188,19 @@ window.__ModuleLoader__.load({
       decisionFromAnswer: 'Add as decision',
       decisionFromAnswerTitle: 'Add this answer as a decision',
       decisionFromAnswerHelp: 'This assistant answer will be recorded as the decision text; you do not need to retype it.',
-      decisionFromAnswerNotice: 'After confirmation it is queued as pending context for the next model step.',
+      decisionFromUserTitle: 'Add this user message as a decision',
+      decisionFromUserHelp: 'This user message will be used as the decision text. Choose how to add it.',
+      decisionModeLabel: 'Add as',
+      decisionModeAction: 'To-do',
+      decisionModeMark: 'Mark only',
+      decisionModeActionHint: 'Copy the full message, queue it for the next model step, and let the model read it as a confirmed decision. The context gains a full duplicate.',
+      decisionModeMarkHint: 'Save the decision directly and append a short excerpt marker so the model knows; the full text is not copied and no new task starts.',
+      decisionConfirmAction: 'Add as to-do',
+      decisionConfirmMark: 'Mark only',
+      decisionAddedAction: 'Added: To-do',
+      decisionAddedMark: 'Added: Mark only',
       answerPreviewLabel: 'Assistant answer',
+      userMessageLabel: 'User message',
       decisionNoteOptional: 'Note (optional)',
       decisionNotePlaceholder: 'Optional reason, scope, or caveat (carried with the decision)',
       decisionNoteLabel: 'Note',
@@ -253,7 +275,7 @@ window.__ModuleLoader__.load({
       memoryBlankHint: 'This conversation has no turns yet, so the handoff may contain only decisions or no context.',
       dismiss: 'Later',
       running: 'Running',
-      managerHelp: 'This page groups conversations by workspace and shows all workspaces, following the archived filter in the sidebar workspace view options. A blank new session is omitted unless it is the current session or carries decisions or pending memory. Use “Side branch” on any message, enter a discussion topic, and the branch title will include the creation time; each side-branch row can be archived or unarchived. On an assistant answer, use “Add as decision” to record it with an optional note. You can also record decisions manually or adopt a side-branch decision into main. Decision cards start collapsed: when present, a note is shown in full as plain text (keeping list markers and link addresses); otherwise, the first 50 characters of the text with Markdown markup stripped are shown. Click a card to expand its Markdown-formatted content; the stored text is unchanged. The header offers New with memory and manual compaction; a side branch cannot have its own side branch.',
+      managerHelp: 'This page groups conversations by workspace and shows all workspaces, following the archived filter in the sidebar workspace view options. A blank new session is omitted unless it is the current session or carries decisions or pending memory. Use “Side branch” on any message, enter a discussion topic, and the branch title will include the creation time; each side-branch row can be archived or unarchived. On an assistant answer or user message, use “Add as decision” to record it as a to-do or mark only, with an optional note; select or hover an option for details. You can also record decisions manually or adopt a side-branch decision into main. Decision cards start collapsed: when present, a note is shown in full as plain text (keeping list markers and link addresses); otherwise, the first 50 characters of the text with Markdown markup stripped are shown. Click a card to expand its Markdown-formatted content; the stored text is unchanged. The header offers New with memory and manual compaction; a side branch cannot have its own side branch.',
       titleFallback: 'Untitled conversation',
     }
 
@@ -836,6 +858,44 @@ window.__ModuleLoader__.load({
             const text = answerTextFromBlocks(node.blocks)
             if (text !== '') return text
           }
+        }
+      }
+      return ''
+    }
+
+    function contentTextFromBlocks(blocks) {
+      if (!Array.isArray(blocks)) return ''
+      const parts = []
+      for (const block of blocks) {
+        if (block && block.type === 'text' && typeof block.text === 'string' && block.text.trim() !== '') {
+          parts.push(block.text.trim())
+        }
+      }
+      return parts.join('\n')
+    }
+
+    function userMessageText(snapshot, messageId) {
+      if (!snapshot || typeof messageId !== 'string' || messageId === '') return ''
+      const read = (node) => {
+        if (!node || typeof node !== 'object') return ''
+        const data = node.data && typeof node.data === 'object' ? node.data : node
+        if (data.messageId !== messageId) return ''
+        return contentTextFromBlocks(data.content)
+      }
+      try {
+        if (snapshot.nodes && typeof snapshot.nodes.values === 'function') {
+          for (const node of snapshot.nodes.values()) {
+            const text = read(node)
+            if (text !== '') return text
+          }
+        }
+      } catch {
+        // The preview is optional; the Host reads the durable message on submit.
+      }
+      if (snapshot.legacy && Array.isArray(snapshot.legacy.nodes)) {
+        for (const node of snapshot.legacy.nodes) {
+          const text = read(node)
+          if (text !== '') return text
         }
       }
       return ''
@@ -1585,6 +1645,26 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function decisionTypesForMessage(view, messageId) {
+      const types = { action: false, mark: false }
+      if (!view || !Array.isArray(view.decisions) || typeof messageId !== 'string' || messageId === '') {
+        return types
+      }
+      for (const decision of view.decisions) {
+        if (!decision || decision.originMessageId !== messageId) continue
+        if (decision.decisionType === 'mark') types.mark = true
+        else types.action = true
+      }
+      return types
+    }
+
+    function decisionAddedLabel(types, t) {
+      if (types.action && types.mark) return t('decisionAdded')
+      if (types.action) return t('decisionAddedAction')
+      if (types.mark) return t('decisionAddedMark')
+      return ''
+    }
+
     function renderMarkdownInline(nodes, keyPrefix, options = {}) {
       return nodes.map((node, index) => {
         const key = `${keyPrefix}-${index}`
@@ -1799,7 +1879,10 @@ window.__ModuleLoader__.load({
                   style: decisionSummaryButtonStyle,
                 },
                 h('span', { style: decisionSummaryHeaderStyle },
-                  h('span', { style: decisionCardLabelStyle }, `${t('decisionEntryLabel')} #${index + 1}`),
+                  h('span', { style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', minWidth: 0 } },
+                    h('span', { style: decisionCardLabelStyle }, `${t('decisionEntryLabel')} #${index + 1}`),
+                    h('span', { style: badgeStyle }, decision.decisionType === 'mark' ? t('decisionModeMark') : t('decisionModeAction')),
+                  ),
                   h('span', { style: decisionToggleHintStyle },
                     expanded ? t('decisionCollapse') : t('decisionExpand'),
                     h('span', { style: decisionChevronStyle, 'aria-hidden': 'true' }, expanded ? '▾' : '▸'),
@@ -1833,7 +1916,8 @@ window.__ModuleLoader__.load({
                       )
                       : null,
                     decision.originMessageId
-                      ? h('div', { style: { ...decisionCardLabelStyle, marginBottom: '6px' } }, t('answerPreviewLabel'))
+                      ? h('div', { style: { ...decisionCardLabelStyle, marginBottom: '6px' } },
+                        decision.originRole === 'user' ? t('userMessageLabel') : t('answerPreviewLabel'))
                       : null,
                     renderMarkdown(decision.text),
                     isSide && parentId
@@ -2794,21 +2878,42 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function AssistantDecisionDialog(props) {
+    function MessageDecisionDialog(props) {
       const t = props.t
-      const answerText = props.useChat(snapshot => assistantAnswerText(snapshot, props.messageId))
+      const [mode, setMode] = React.useState('action')
+      const [hintMode, setHintMode] = React.useState(null)
       const [note, setNote] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState('')
+      const groupName = React.useId()
+      const hintId = React.useId()
+      const preview = props.useChat(snapshot => props.sourceRole === 'user'
+        ? userMessageText(snapshot, props.messageId)
+        : assistantAnswerText(snapshot, props.messageId))
+      const isUserMessage = props.sourceRole === 'user'
+      const title = isUserMessage ? t('decisionFromUserTitle') : t('decisionFromAnswerTitle')
+      const help = isUserMessage ? t('decisionFromUserHelp') : t('decisionFromAnswerHelp')
+      const previewLabel = isUserMessage ? t('userMessageLabel') : t('answerPreviewLabel')
+      const options = [
+        { value: 'action', label: t('decisionModeAction'), hint: t('decisionModeActionHint') },
+        { value: 'mark', label: t('decisionModeMark'), hint: t('decisionModeMarkHint') },
+      ]
+      const activeHint = (options.find(option => option.value === (hintMode ?? mode)) ?? options[0]).hint
 
       async function record() {
         if (busy) return
         setBusy(true)
         setError('')
         try {
-          await props.cm.addDecisionFromMessage(props.sessionId, props.messageId, note.trim())
+          const text = note.trim()
+          if (mode === 'mark') {
+            await props.cm.markDecisionFromMessage(props.sessionId, props.messageId, text)
+          } else if (isUserMessage) {
+            await props.cm.addDecisionFromUserMessage(props.sessionId, props.messageId, text)
+          } else {
+            await props.cm.addDecisionFromMessage(props.sessionId, props.messageId, text)
+          }
           setBusy(false)
-          props.onAdded()
           props.onClose()
         } catch (failure) {
           setBusy(false)
@@ -2816,10 +2921,14 @@ window.__ModuleLoader__.load({
         }
       }
 
-      return h(Dialog, { title: t('decisionFromAnswerTitle'), t, busy, onClose: props.onClose },
-        h('div', { style: { fontSize: '13px', lineHeight: '1.55', color: 'var(--dsw-alias-label-secondary)' } }, t('decisionFromAnswerHelp')),
-        answerText !== '' ? h('div', { style: { marginTop: '10px' } },
-          h('div', { style: labelStyle }, t('answerPreviewLabel')),
+      function clearHint(value) {
+        setHintMode(current => (current === value ? null : current))
+      }
+
+      return h(Dialog, { title, t, busy, onClose: props.onClose },
+        h('div', { style: { fontSize: '13px', lineHeight: '1.55', color: 'var(--dsw-alias-label-secondary)' } }, help),
+        preview !== '' ? h('div', { style: { marginTop: '10px' } },
+          h('div', { style: labelStyle }, previewLabel),
           h('div', {
             style: {
               ...metaStyle,
@@ -2834,8 +2943,60 @@ window.__ModuleLoader__.load({
               fontSize: '12px',
               lineHeight: '1.55',
             },
-          }, answerText),
+          }, preview),
         ) : null,
+        h('div', { style: { marginTop: '12px' } },
+          h('div', { style: labelStyle }, t('decisionModeLabel')),
+          h('div', {
+            role: 'radiogroup',
+            'aria-label': t('decisionModeLabel'),
+            style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '6px' },
+          }, options.map((option) => {
+            const selected = mode === option.value
+            return h('label', {
+              key: option.value,
+              title: option.hint,
+              onMouseEnter: () => setHintMode(option.value),
+              onMouseLeave: () => clearHint(option.value),
+              style: {
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '8px',
+                padding: '7px 9px',
+                border: '1px solid var(--dsw-alias-border-l2)',
+                borderRadius: '8px',
+                cursor: busy ? 'default' : 'pointer',
+                background: selected ? 'var(--dsw-alias-card-fill)' : 'transparent',
+              },
+            },
+            h('input', {
+              type: 'radio',
+              name: groupName,
+              value: option.value,
+              checked: selected,
+              disabled: busy,
+              onChange: () => setMode(option.value),
+              onFocus: () => setHintMode(option.value),
+              onBlur: () => clearHint(option.value),
+              title: option.hint,
+              'aria-label': option.label,
+              'aria-describedby': hintId,
+              style: { margin: '2px 0 0', accentColor: 'var(--dsw-alias-state-business-primary)' },
+            }),
+            h('span', { style: { flex: '1 1 auto', minWidth: 0, fontSize: '13px', color: 'var(--dsw-alias-label-primary)' } }, option.label),
+            )
+          })),
+          h('div', {
+            id: hintId,
+            style: {
+              ...metaStyle,
+              minHeight: '2.8em',
+              marginTop: '6px',
+              color: 'var(--dsw-alias-label-secondary)',
+              lineHeight: '1.5',
+            },
+          }, activeHint),
+        ),
         h('div', { style: { marginTop: '10px' } },
           h('div', { style: labelStyle }, t('decisionNoteOptional')),
           h('textarea', {
@@ -2848,12 +3009,11 @@ window.__ModuleLoader__.load({
             style: textareaStyle,
           }),
         ),
-        h('div', { style: { ...metaStyle, marginTop: '8px' } }, t('decisionFromAnswerNotice')),
         error !== '' ? h('div', { style: { ...errorStyle, marginTop: '8px' } }, error) : null,
         h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '14px' } },
           h(Button, { onClick: props.onClose, disabled: busy, style: mutedButtonStyle }, t('cancel')),
           h(Button, { onClick: () => void record(), disabled: busy, style: primaryButtonStyle },
-            busy ? t('saving') : t('decisionFromAnswer')),
+            busy ? t('saving') : mode === 'mark' ? t('decisionConfirmMark') : t('decisionConfirmAction')),
         ),
       )
     }
@@ -2861,12 +3021,15 @@ window.__ModuleLoader__.load({
     function AssistantDecisionAction(props) {
       const t = props.t
       const row = props.useSessions(state => state.byId[props.sessionId])
+      const view = props.useProjection('conversationManager')
       const [open, setOpen] = React.useState(false)
-      const [added, setAdded] = React.useState(false)
       const messageId = props.messageId
 
       if (typeof messageId !== 'string' || messageId === '') return null
       if (row && row.origin === 'subagent') return null
+      const existingTypes = decisionTypesForMessage(view, messageId)
+      const added = existingTypes.action || existingTypes.mark
+      const addedLabel = decisionAddedLabel(existingTypes, t)
 
       return h(React.Fragment, null,
         h(Button, {
@@ -2875,20 +3038,59 @@ window.__ModuleLoader__.load({
             if (!added) setOpen(true)
           },
           disabled: added,
-          title: added ? t('decisionAdded') : t('decisionFromAnswerTitle'),
+          title: added ? addedLabel : t('decisionFromAnswerTitle'),
           style: messageActionStyle,
-        }, added ? t('decisionAdded') : t('decisionFromAnswer')),
+        }, added ? addedLabel : t('decisionFromAnswer')),
         open ? h('div', {
           style: { display: 'contents' },
           onClick: (event) => event.stopPropagation(),
           onMouseDown: (event) => event.stopPropagation(),
-        }, h(AssistantDecisionDialog, {
+        }, h(MessageDecisionDialog, {
           sessionId: props.sessionId,
           messageId,
           cm: props.cm,
           t,
           useChat: props.useChat,
-          onAdded: () => setAdded(true),
+          sourceRole: 'assistant',
+          onClose: () => setOpen(false),
+        })) : null,
+      )
+    }
+
+    function UserDecisionAction(props) {
+      const t = props.t
+      const row = props.useSessions(state => state.byId[props.sessionId])
+      const view = props.useProjection('conversationManager')
+      const [open, setOpen] = React.useState(false)
+      const messageId = props.messageId
+
+      if (typeof messageId !== 'string' || messageId === '') return null
+      if (row && row.origin === 'subagent') return null
+      const existingTypes = decisionTypesForMessage(view, messageId)
+      const added = existingTypes.action || existingTypes.mark
+      const addedLabel = decisionAddedLabel(existingTypes, t)
+
+      return h(React.Fragment, null,
+        h(Button, {
+          onClick: (event) => {
+            event.stopPropagation()
+            if (!added) setOpen(true)
+          },
+          disabled: added,
+          title: added ? addedLabel : t('decisionFromUserTitle'),
+          style: messageActionStyle,
+        }, added ? addedLabel : t('decisionFromAnswer')),
+        open ? h('div', {
+          style: { display: 'contents' },
+          onClick: (event) => event.stopPropagation(),
+          onMouseDown: (event) => event.stopPropagation(),
+        }, h(MessageDecisionDialog, {
+          sessionId: props.sessionId,
+          messageId,
+          cm: props.cm,
+          t,
+          useChat: props.useChat,
+          sourceRole: 'user',
           onClose: () => setOpen(false),
         })) : null,
       )
@@ -3073,6 +3275,20 @@ window.__ModuleLoader__.load({
           await Promise.allSettled([refreshProjections(sessionId), refreshList()])
           return result
         },
+        async addDecisionFromUserMessage(sessionId, messageId, note) {
+          const payload = { messageId }
+          if (typeof note === 'string' && note !== '') payload.note = note
+          const result = await runCommand(sessionId, 'cm-decide-user-message', payload)
+          await Promise.allSettled([refreshProjections(sessionId), refreshList()])
+          return result
+        },
+        async markDecisionFromMessage(sessionId, messageId, note) {
+          const payload = { messageId }
+          if (typeof note === 'string' && note !== '') payload.note = note
+          const result = await runCommand(sessionId, 'cm-mark-message', payload)
+          await Promise.allSettled([refreshProjections(sessionId), refreshList()])
+          return result
+        },
         async adoptDecision(sessionId, parentId, text, note) {
           const payload = { text }
           if (typeof note === 'string' && note !== '') payload.note = note
@@ -3095,6 +3311,7 @@ window.__ModuleLoader__.load({
 
       mount('main', { key: PANEL_ID }, ManagerPage)
       mount('conversation.chat.user-actions', { id: 'conversation-manager-branch', order: 50 }, BranchAction)
+      mount('conversation.chat.user-actions', { id: 'conversation-manager-user-decision', order: 60 }, UserDecisionAction)
       mount('conversation.chat.assistant-actions', { id: 'conversation-manager-branch', order: 50 }, BranchAction)
       mount('conversation.chat.assistant-actions', { id: 'conversation-manager-decision', order: 60 }, AssistantDecisionAction)
       mount('conversation.session.header.actions', { id: 'conversation-manager-actions', order: 50 }, SessionHeaderActions)
@@ -3114,6 +3331,9 @@ window.__ModuleLoader__.load({
       parseInlineMarkdown,
       markdownPlainText,
       decisionSummary,
+      decisionTypesForMessage,
+      decisionAddedLabel,
+      userMessageText,
       safeMarkdownUrl,
     }
     const testMode = typeof window !== 'undefined' && window.__DSH_CONVERSATION_MANAGER_TEST__ === true

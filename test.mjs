@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   DECISION_SOURCE,
   HANDOFF_SOURCE,
+  MARK_SOURCE,
   buildHandoffText,
   findMessageSeq,
   recentTextMessages,
@@ -97,6 +98,33 @@ assert.equal(notedState.view.decisions[0].note, 'Prefer managed')
 assert.equal(notedState.view.decisions[0].originMessageId, 'answer-1')
 projectionDefinition.stateSchema.parse(notedState)
 
+const markDecision = {
+  id: 'm-mark',
+  role: 'user',
+  content: [{
+    type: 'text',
+    text: '[Decision marked]\nThe user marked a user message as a confirmed decision.\n\nSource excerpt: Keep SQLite',
+  }],
+  source: {
+    kind: MARK_SOURCE,
+    decisionText: 'Keep SQLite for the storage layer.',
+    originMessageId: 'user-message-1',
+    originRole: 'user',
+    note: 'Do not copy the full message into the model context.',
+  },
+}
+let markedState = projectionDefinition.init()
+markedState = projectionDefinition.apply(markedState, event('user/message', markDecision, 10))
+assert.equal(markedState.view.decisions.length, 1)
+assert.equal(markedState.view.decisions[0].text, 'Keep SQLite for the storage layer.')
+assert.equal(markedState.view.decisions[0].note, 'Do not copy the full message into the model context.')
+assert.equal(markedState.view.decisions[0].originMessageId, 'user-message-1')
+assert.equal(markedState.view.decisions[0].originRole, 'user')
+assert.equal(markedState.view.decisions[0].decisionType, 'mark')
+assert.equal(markedState.view.decisions[0].pending, false)
+assert.equal(state.view.decisions[0].decisionType, 'action')
+projectionDefinition.stateSchema.parse(markedState)
+
 const messages = [
   { role: 'system', content: [{ type: 'text', text: 'system' }], source: { kind: 'system-prompt' } },
   { role: 'user', content: [{ type: 'text', text: 'first user message' }], source: { kind: 'user' } },
@@ -135,6 +163,26 @@ const notedText = buildHandoffText({
 })
 assert.match(notedText, /Use Postgres/)
 assert.match(notedText, /Note: Prefer managed/)
+const markedText = buildHandoffText({
+  sourceSessionId: 'session-1',
+  cwd: 'D:/workspace',
+  messages,
+  decisions: markedState.view.decisions,
+  includeDecisions: true,
+  recentMessages: 0,
+})
+assert.match(markedText, /Keep SQLite for the storage layer\./)
+assert.match(markedText, /Note: Do not copy the full message into the model context\./)
+const markerMessage = {
+  role: 'user',
+  content: [{ type: 'text', text: '[Decision marked] Keep SQLite' }],
+  source: { kind: MARK_SOURCE },
+}
+assert.deepEqual(
+  recentTextMessages([...messages, markerMessage], 1).map(item => item.speaker),
+  ['User'],
+  'mark markers must not appear as recent conversation messages',
+)
 
 const events = [
   event('user/message', { id: 'message-1' }, 4),

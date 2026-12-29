@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   DECISION_SOURCE,
   HANDOFF_SOURCE,
+  MARK_SOURCE,
   apply,
   projectionDefinition,
 } from './index.js'
@@ -10,6 +11,7 @@ const commands = new Map()
 const fakeState = new Map()
 const agents = new Map()
 const injected = []
+const appended = []
 const retentionTurns = new Map()
 let compactionSupportsPolicy = true
 let compactResult = { shadowedSeqs: [1, 2], shadowedTokenCount: 42 }
@@ -54,6 +56,13 @@ function makeAgent(id, header, events, messages) {
       events,
       snapshotEvents: () => events,
       deriveMessages: () => messages,
+      append(type, data, options) {
+        const seq = events.reduce((max, event) => Math.max(max, event.seq ?? 0), 0) + 1
+        const event = { type, seq, time: seq * 1000, data, ...(options ?? {}) }
+        events.push(event)
+        appended.push({ agentId: id, event })
+        return event
+      },
     },
     inject(message) {
       injected.push({ id, message })
@@ -65,7 +74,20 @@ function makeAgent(id, header, events, messages) {
 }
 
 const sourceEvents = [
-  { type: 'user/message', seq: 1, time: 1, data: { id: 'message-user' } },
+  {
+    type: 'user/message',
+    seq: 1,
+    time: 1,
+    data: {
+      id: 'message-user',
+      role: 'user',
+      content: [{
+        type: 'text',
+        text: 'Please keep the user-message architecture and note every constraint clearly for future turns.',
+      }],
+      source: { kind: 'user' },
+    },
+  },
   {
     type: 'assistant/message',
     seq: 2,
@@ -75,6 +97,33 @@ const sourceEvents = [
         id: 'message-assistant',
         role: 'assistant',
         content: [{ type: 'text', text: 'Use SQLite for storage.' }],
+        source: { kind: 'model' },
+      },
+    },
+  },
+  {
+    type: 'user/message',
+    seq: 3,
+    time: 3,
+    data: {
+      id: 'message-user-2',
+      role: 'user',
+      content: [{
+        type: 'text',
+        text: 'A second user message that is deliberately long enough to require an excerpt so the marker stays short while the ledger keeps the complete text.',
+      }],
+      source: { kind: 'user' },
+    },
+  },
+  {
+    type: 'assistant/message',
+    seq: 4,
+    time: 4,
+    data: {
+      message: {
+        id: 'message-assistant-2',
+        role: 'assistant',
+        content: [{ type: 'text', text: 'Use a durable marker for local decisions.' }],
         source: { kind: 'model' },
       },
     },
@@ -191,7 +240,9 @@ assert.deepEqual([...commands.keys()].sort(), [
   'cm-compaction-policy',
   'cm-decide',
   'cm-decide-message',
+  'cm-decide-user-message',
   'cm-handoff',
+  'cm-mark-message',
 ])
 
 async function invoke(name, invocation) {
@@ -255,6 +306,97 @@ result = await invoke('cm-decide-message', {
 assert.equal(result.kind, 'success')
 assert.match(result.text, /already recorded/)
 assert.equal(injected.length, beforeDuplicate)
+
+const userMessageText = 'Please keep the user-message architecture and note every constraint clearly for future turns.'
+result = await invoke('cm-decide-user-message', {
+  ...base,
+  agent: source,
+  rawInput: ` ${JSON.stringify({ messageId: 'message-user', note: 'From the user source' })}`,
+})
+assert.equal(result.kind, 'success')
+assert.equal(injected.at(-1).id, 'main-1')
+assert.equal(injected.at(-1).message.source.kind, DECISION_SOURCE)
+assert.equal(injected.at(-1).message.source.originMessageId, 'message-user')
+assert.equal(injected.at(-1).message.source.originRole, 'user')
+assert.equal(injected.at(-1).message.source.note, 'From the user source')
+assert.match(injected.at(-1).message.content[0].text, new RegExp(userMessageText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+assert.match(injected.at(-1).message.content[0].text, /From the user source/)
+
+const appendedBeforeBlockedMark = appended.length
+result = await invoke('cm-mark-message', {
+  ...base,
+  agent: source,
+  rawInput: ` ${JSON.stringify({ messageId: 'message-assistant', note: 'Record as a mark' })}`,
+})
+assert.equal(result.kind, 'success')
+assert.match(result.text, /already recorded/)
+assert.equal(appended.length, appendedBeforeBlockedMark)
+
+const injectedBeforeMark = injected.length
+result = await invoke('cm-mark-message', {
+  ...base,
+  agent: source,
+  rawInput: ` ${JSON.stringify({ messageId: 'message-assistant-2', note: 'Record as a mark' })}`,
+})
+assert.equal(result.kind, 'success')
+assert.equal(result.text, 'Decision marked.')
+assert.equal(injected.length, injectedBeforeMark)
+let markEvent = appended.at(-1).event
+assert.equal(markEvent.type, 'user/message')
+assert.equal(markEvent.surfaceOp, 'append')
+assert.equal(markEvent.data.role, 'user')
+assert.equal(markEvent.data.source.kind, MARK_SOURCE)
+assert.equal(markEvent.data.source.originMessageId, 'message-assistant-2')
+assert.equal(markEvent.data.source.originRole, 'assistant')
+assert.equal(markEvent.data.source.decisionText, 'Use a durable marker for local decisions.')
+assert.equal(markEvent.data.source.note, 'Record as a mark')
+assert.match(markEvent.data.content[0].text, /\[Decision marked\]/)
+assert.match(markEvent.data.content[0].text, /Source excerpt: Use a durable marker for local decisions\./)
+assert.match(markEvent.data.content[0].text, /Record as a mark/)
+
+result = await invoke('cm-mark-message', {
+  ...base,
+  agent: source,
+  rawInput: ' {"messageId":"message-user-2"}',
+})
+assert.equal(result.kind, 'success')
+assert.equal(result.text, 'Decision marked.')
+markEvent = appended.at(-1).event
+const secondUserMessageText = 'A second user message that is deliberately long enough to require an excerpt so the marker stays short while the ledger keeps the complete text.'
+assert.equal(markEvent.data.source.originMessageId, 'message-user-2')
+assert.equal(markEvent.data.source.originRole, 'user')
+assert.equal(markEvent.data.source.decisionText, secondUserMessageText)
+assert.equal(markEvent.data.source.note, undefined)
+assert.match(markEvent.data.content[0].text, /The user marked a user message as a confirmed decision\./)
+assert.ok(!markEvent.data.content[0].text.includes(secondUserMessageText), 'the model marker must carry only an excerpt, not the full text')
+
+const appendedBeforeDuplicateMark = appended.length
+result = await invoke('cm-mark-message', {
+  ...base,
+  agent: source,
+  rawInput: ' {"messageId":"message-assistant-2"}',
+})
+assert.equal(result.kind, 'success')
+assert.match(result.text, /already recorded/)
+assert.equal(appended.length, appendedBeforeDuplicateMark)
+
+const injectedBeforeMarkedAction = injected.length
+result = await invoke('cm-decide-message', {
+  ...base,
+  agent: source,
+  rawInput: ' {"messageId":"message-assistant-2"}',
+})
+assert.equal(result.kind, 'success')
+assert.match(result.text, /already recorded/)
+assert.equal(injected.length, injectedBeforeMarkedAction)
+
+result = await invoke('cm-mark-message', {
+  ...base,
+  agent: source,
+  rawInput: ` ${JSON.stringify({ messageId: markEvent.data.id })}`,
+})
+assert.equal(result.kind, 'error')
+assert.match(result.text, /could not be found/)
 
 result = await invoke('cm-adopt', { ...base, agent: side, rawInput: ' {"text":"Use SQLite","note":"From the side branch"}' })
 assert.equal(result.kind, 'success')

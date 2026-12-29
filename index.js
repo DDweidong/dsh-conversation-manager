@@ -17,6 +17,7 @@ export const inject = ['commands', 'sessionProjections']
 /** Message sources owned by this plugin. */
 export const DECISION_SOURCE = 'conversation-manager-decision'
 export const HANDOFF_SOURCE = 'conversation-manager-handoff'
+export const MARK_SOURCE = 'conversation-manager-mark'
 
 /** Session projection key carrying the decision ledger and handoff markers. */
 export const PROJECTION_KEY = 'conversationManager'
@@ -41,6 +42,8 @@ function isEntry(value) {
     && typeof value.pending === 'boolean'
     && (value.note === undefined || typeof value.note === 'string')
     && (value.originMessageId === undefined || typeof value.originMessageId === 'string')
+    && (value.decisionType === undefined || value.decisionType === 'action' || value.decisionType === 'mark')
+    && (value.originRole === undefined || value.originRole === 'user' || value.originRole === 'assistant')
 }
 
 function isProjectionView(value) {
@@ -129,6 +132,27 @@ function ownEntryFor(message, event, pending) {
   if (message === null || typeof message !== 'object') return undefined
   const source = message.source && typeof message.source === 'object' ? message.source : undefined
   const kind = source ? source.kind : undefined
+  if (kind === MARK_SOURCE) {
+    const decisionText = source && typeof source.decisionText === 'string' ? source.decisionText.trim() : ''
+    if (decisionText === '') return undefined
+    const note = typeof source.note === 'string' ? source.note.trim() : ''
+    const originMessageId = typeof source.originMessageId === 'string' ? source.originMessageId.trim() : ''
+    const originRole = source.originRole === 'user' || source.originRole === 'assistant'
+      ? source.originRole
+      : undefined
+    const entry = {
+      id: String(message.id),
+      text: decisionText,
+      seq: event.seq,
+      time: event.time,
+      pending: false,
+      decisionType: 'mark',
+    }
+    if (note !== '') entry.note = note
+    if (originMessageId !== '') entry.originMessageId = originMessageId
+    if (originRole !== undefined) entry.originRole = originRole
+    return { kind, field: 'decisions', entry }
+  }
   if (kind !== DECISION_SOURCE && kind !== HANDOFF_SOURCE) return undefined
   const rawText = messageText(message)
   let text = kind === DECISION_SOURCE ? stripDecisionPrefix(rawText) : rawText
@@ -138,6 +162,10 @@ function ownEntryFor(message, event, pending) {
   const originMessageId = kind === DECISION_SOURCE && source && typeof source.originMessageId === 'string'
     ? source.originMessageId.trim()
     : ''
+  const originRole = kind === DECISION_SOURCE && source
+    && (source.originRole === 'user' || source.originRole === 'assistant')
+    ? source.originRole
+    : undefined
   if (kind === DECISION_SOURCE && note !== '') {
     const suffix = `\n\n[User note]\n${note}`
     if (text.endsWith(suffix)) text = text.slice(0, -suffix.length).trimEnd()
@@ -150,8 +178,10 @@ function ownEntryFor(message, event, pending) {
     time: event.time,
     pending,
   }
+  if (kind === DECISION_SOURCE) entry.decisionType = 'action'
   if (note !== '') entry.note = note
   if (originMessageId !== '') entry.originMessageId = originMessageId
+  if (originRole !== undefined) entry.originRole = originRole
   return {
     kind,
     field: kind === DECISION_SOURCE ? 'decisions' : 'handoffs',
@@ -166,7 +196,7 @@ function ownEntryFor(message, event, pending) {
  */
 export const projectionDefinition = {
   key: PROJECTION_KEY,
-  stateVersion: 3,
+  stateVersion: 4,
   stateSchema: projectionStateSchema,
   init: () => ({
     view: { decisions: [], handoffs: [] },
@@ -324,7 +354,17 @@ function findAssistantMessage(events, messageId) {
   return undefined
 }
 
-function answerDecisionRecorded(agent, projection, messageId) {
+/** Read a durable human user message, excluding plugin-authored messages. */
+function findUserMessage(events, messageId) {
+  for (let index = events.length - 1; index >= 0; index--) {
+    const event = events[index]
+    if (event && event.type === 'user/message' && event.data && event.data.id === messageId
+      && event.data.source && event.data.source.kind === 'user') return event.data
+  }
+  return undefined
+}
+
+function decisionRecorded(agent, projection, messageId) {
   try {
     const state = projection.stateOf(agent.session)
     if (state && state.view && Array.isArray(state.view.decisions)
@@ -334,7 +374,8 @@ function answerDecisionRecorded(agent, projection, messageId) {
   }
   try {
     return agent.session.snapshotEvents().some(event => event && event.type === 'user/message'
-      && event.data && event.data.source && event.data.source.kind === DECISION_SOURCE
+      && event.data && event.data.source
+      && (event.data.source.kind === DECISION_SOURCE || event.data.source.kind === MARK_SOURCE)
       && event.data.source.originMessageId === messageId)
   } catch {
     return false
@@ -365,12 +406,23 @@ function parseInput(rawInput) {
   return value
 }
 
-function makeMessage(kind, text, note, originMessageId) {
+const MARK_EXCERPT_LIMIT = 80
+
+function decisionExcerpt(text) {
+  const normalized = text.replace(/\s+/g, ' ').trim()
+  const characters = Array.from(normalized)
+  return characters.length <= MARK_EXCERPT_LIMIT
+    ? normalized
+    : `${characters.slice(0, MARK_EXCERPT_LIMIT).join('')}…`
+}
+
+function makeMessage(kind, text, note, originMessageId, originRole) {
   const source = { kind }
   if (typeof note === 'string' && note.trim() !== '') source.note = note.trim()
   if (typeof originMessageId === 'string' && originMessageId.trim() !== '') {
     source.originMessageId = originMessageId.trim()
   }
+  if (originRole === 'user' || originRole === 'assistant') source.originRole = originRole
   return {
     id: `cm-${randomUUID()}`,
     role: 'user',
@@ -379,14 +431,45 @@ function makeMessage(kind, text, note, originMessageId) {
   }
 }
 
-function makeDecisionMessage(text, note, adopted = false, originMessageId) {
+function makeDecisionMessage(text, note, adopted = false, originMessageId, originRole) {
   const bodyText = text.trim()
   const cleanNote = typeof note === 'string' ? note.trim() : ''
   const prefix = adopted
     ? '[Confirmed decision — adopted from a side conversation]'
     : '[Confirmed decision]'
   const content = `${prefix}\n${bodyText}${cleanNote === '' ? '' : `\n\n[User note]\n${cleanNote}`}`
-  return makeMessage(DECISION_SOURCE, content, cleanNote, originMessageId)
+  return makeMessage(DECISION_SOURCE, content, cleanNote, originMessageId, originRole)
+}
+
+/**
+ * A mark-only decision is a real, durable user-message annotation. Its content
+ * is short enough for the model context; the full source text stays in the
+ * event source for the manager, memory handoff, and later adoption.
+ */
+function makeMarkMessage(text, originRole, note, originMessageId) {
+  const decisionText = text.trim()
+  const excerpt = decisionExcerpt(decisionText)
+  const sourceLabel = originRole === 'user' ? 'a user message' : 'an assistant answer'
+  const content = [
+    '[Decision marked]',
+    `The user marked ${sourceLabel} as a confirmed decision. This is a record marker, not a new task.`,
+    '',
+    `Source excerpt: ${excerpt}`,
+  ]
+  if (note !== '') content.push('', '[User note]', note)
+  const source = {
+    kind: MARK_SOURCE,
+    originMessageId,
+    originRole,
+    decisionText,
+  }
+  if (note !== '') source.note = note
+  return {
+    id: `cm-mark-${randomUUID()}`,
+    role: 'user',
+    content: [{ type: 'text', text: content.join('\n') }],
+    source,
+  }
 }
 
 function resolveAgent(ctx, sessionId) {
@@ -545,7 +628,7 @@ export async function apply(ctx) {
     const input = parseInput(rawInput)
     const messageId = typeof input.messageId === 'string' ? input.messageId.trim() : ''
     if (messageId === '') return failure('A message id is required.')
-    if (answerDecisionRecorded(agent, projection, messageId)) {
+    if (decisionRecorded(agent, projection, messageId)) {
       return success('This assistant answer is already recorded as a decision.')
     }
     const message = findAssistantMessage(agent.session.snapshotEvents(), messageId)
@@ -553,8 +636,53 @@ export async function apply(ctx) {
     const text = messageText(message)
     if (text === '') return failure('The selected assistant answer has no text to record.')
     const note = typeof input.note === 'string' ? input.note.trim() : ''
-    agent.inject(makeDecisionMessage(text, note, false, messageId))
+    agent.inject(makeDecisionMessage(text, note, false, messageId, 'assistant'))
     return success('Decision queued for the next model step.')
+  })
+
+  register('cm-decide-user-message', 'Conversation Manager: record a user message as a pending decision', async ({ agent, rawInput }) => {
+    const input = parseInput(rawInput)
+    const messageId = typeof input.messageId === 'string' ? input.messageId.trim() : ''
+    if (messageId === '') return failure('A message id is required.')
+    if (decisionRecorded(agent, projection, messageId)) {
+      return success('This user message is already recorded as a decision.')
+    }
+    const message = findUserMessage(agent.session.snapshotEvents(), messageId)
+    if (message === undefined) return failure('The selected user message could not be found.')
+    const text = messageText(message)
+    if (text === '') return failure('The selected user message has no text to record.')
+    const note = typeof input.note === 'string' ? input.note.trim() : ''
+    agent.inject(makeDecisionMessage(text, note, false, messageId, 'user'))
+    return success('Decision queued for the next model step.')
+  })
+
+  register('cm-mark-message', 'Conversation Manager: mark a message as a confirmed decision without copying its full text', async ({ agent, rawInput }) => {
+    const input = parseInput(rawInput)
+    const messageId = typeof input.messageId === 'string' ? input.messageId.trim() : ''
+    if (messageId === '') return failure('A message id is required.')
+    const events = agent.session.snapshotEvents()
+    const assistant = findAssistantMessage(events, messageId)
+    const user = assistant === undefined ? findUserMessage(events, messageId) : undefined
+    if (assistant === undefined && user === undefined) {
+      return failure('The selected message could not be found.')
+    }
+    if (decisionRecorded(agent, projection, messageId)) {
+      return success('This message is already recorded as a decision.')
+    }
+    const message = assistant === undefined ? user : assistant
+    const text = messageText(message)
+    if (text === '') return failure('The selected message has no text to mark.')
+    const note = typeof input.note === 'string' ? input.note.trim() : ''
+    const marker = makeMarkMessage(text, assistant === undefined ? 'user' : 'assistant', note, messageId)
+    if (!agent.session || typeof agent.session.append !== 'function') {
+      return failure('This session cannot record a decision mark.')
+    }
+    // The marker is itself a durable, model-visible annotation. Storing the
+    // source excerpt in the content and the full text in the event source lets
+    // the manager preserve the decision without duplicating the whole message
+    // into the model context.
+    agent.session.append('user/message', marker, { surfaceOp: 'append' })
+    return success('Decision marked.')
   })
 
   register('cm-adopt', 'Conversation Manager: adopt a side-branch decision into its main conversation', async ({ agent, rawInput }) => {
