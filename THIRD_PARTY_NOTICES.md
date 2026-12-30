@@ -3,7 +3,7 @@
 ## DeepSeek Harness compaction backend and standard preset
 
 `compaction.js` is derived from `@deepseek-ai/dsh-compaction-basic` (DSH
-0.3.0-rc.2), and the `standard-compaction` agent preset is based on the
+0.4.0-rc.2), and the `standard-compaction` agent preset is based on the
 `@deepseek-ai/dsh-web-app` standard preset. Both are distributed under the
 following license:
 

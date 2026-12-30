@@ -190,13 +190,19 @@ const ctx = {
     }
     if (key === 'workspaceRegistry') {
       return {
-        list: () => [{ id: 'workspace-1', path: 'D:/workspace', sessionIds: ['main-1'] }],
+        list: () => [{ id: 'workspace-1', defaultEnvironmentId: 'env-1', sessionIds: ['main-1'] }],
         get archivedSessionIds() {
           return archivedSessionIds
         },
         resolveByPath: async path => path === 'D:/workspace'
-          ? { id: 'workspace-1', path: 'D:/workspace', sessionIds: ['main-1'] }
+          ? { id: 'workspace-1', defaultEnvironmentId: 'env-1', sessionIds: ['main-1'] }
           : undefined,
+        environments: {
+          mainDirectory(id) {
+            assert.equal(id, 'env-1')
+            return 'D:/workspace'
+          },
+        },
       }
     }
     if (key === 'workingDirectory') {
@@ -214,8 +220,8 @@ const ctx = {
 }
 
 const sessionController = {
-  async fork(request) {
-    forkRequest = request
+  async forkSession(sessionId, plan) {
+    forkRequest = { sessionId, plan }
     return { sessionId: 'branch-1' }
   },
   async rename(request) {
@@ -259,8 +265,10 @@ let result = await invoke('cm-branch', {
 assert.equal(result.kind, 'success')
 assert.equal(result.text, 'branch-1')
 assert.equal(forkRequest.sessionId, 'main-1')
-assert.equal(forkRequest.atSeq, 2)
-assert.equal(forkRequest.origin, 'side')
+assert.equal(typeof forkRequest.plan, 'function')
+const forkPlan = await forkRequest.plan({})
+assert.deepEqual(forkPlan.cut, { kind: 'exact', seq: 2 })
+assert.deepEqual(forkPlan.meta, { origin: 'side', parentSession: 'main-1' })
 assert.deepEqual(renameRequests.at(-1), { sessionId: 'branch-1', title: 'Investigate compatibility' })
 
 result = await invoke('cm-branch', { ...base, agent: source, rawInput: ' {}' })

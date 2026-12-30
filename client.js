@@ -852,14 +852,6 @@ window.__ModuleLoader__.load({
       } catch {
         // The preview is optional; the Host reads the durable answer on submit.
       }
-      if (snapshot.legacy && Array.isArray(snapshot.legacy.nodes)) {
-        for (const node of snapshot.legacy.nodes) {
-          if (node && node.kind === 'assistant' && node.messageId === messageId) {
-            const text = answerTextFromBlocks(node.blocks)
-            if (text !== '') return text
-          }
-        }
-      }
       return ''
     }
 
@@ -891,12 +883,6 @@ window.__ModuleLoader__.load({
         }
       } catch {
         // The preview is optional; the Host reads the durable message on submit.
-      }
-      if (snapshot.legacy && Array.isArray(snapshot.legacy.nodes)) {
-        for (const node of snapshot.legacy.nodes) {
-          const text = read(node)
-          if (text !== '') return text
-        }
       }
       return ''
     }
@@ -3334,6 +3320,7 @@ window.__ModuleLoader__.load({
       decisionTypesForMessage,
       decisionAddedLabel,
       userMessageText,
+      assistantAnswerText,
       safeMarkdownUrl,
     }
     const testMode = typeof window !== 'undefined' && window.__DSH_CONVERSATION_MANAGER_TEST__ === true

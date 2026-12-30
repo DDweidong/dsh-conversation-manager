@@ -288,5 +288,36 @@ assert.equal(markdown.userMessageText({
   },
 }, 'user-1'), 'A user message')
 assert.equal(markdown.userMessageText({ nodes: { values: () => [] } }, 'missing'), '')
+assert.equal(markdown.userMessageText({
+  legacy: {
+    nodes: [{
+      kind: 'user',
+      messageId: 'legacy-1',
+      content: [{ type: 'text', text: 'Removed legacy snapshot' }],
+    }],
+  },
+}, 'legacy-1'), '', 'ChatSnapshot.legacy is no longer supported')
+assert.equal(markdown.assistantAnswerText({
+  nodes: {
+    values: () => [{
+      kind: 'assistant',
+      data: {
+        finalNode: {
+          messageId: 'answer-1',
+          blocks: [{ kind: 'text', text: '  Assistant answer  ' }],
+        },
+      },
+    }],
+  },
+}, 'answer-1'), 'Assistant answer')
+assert.equal(markdown.assistantAnswerText({
+  legacy: {
+    nodes: [{
+      kind: 'assistant',
+      messageId: 'legacy-answer',
+      blocks: [{ kind: 'text', text: 'Removed legacy snapshot' }],
+    }],
+  },
+}, 'legacy-answer'), '', 'assistant previews no longer read ChatSnapshot.legacy')
 
 console.log('conversation-manager client smoke checks passed')

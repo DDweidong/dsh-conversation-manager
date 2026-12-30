@@ -497,6 +497,18 @@ function currentWorkspace(ctx, agent) {
   }
 }
 
+function workspaceMainDirectory(registry, workspace) {
+  if (!registry || !workspace || typeof workspace.defaultEnvironmentId !== 'string') return undefined
+  const environments = registry.environments
+  if (!environments || typeof environments.mainDirectory !== 'function') return undefined
+  try {
+    const directory = environments.mainDirectory(workspace.defaultEnvironmentId)
+    return typeof directory === 'string' && directory !== '' ? directory : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function sessionIsArchived(ctx, sessionId) {
   const registry = service(ctx, 'workspaceRegistry')
   if (!registry) return false
@@ -594,10 +606,15 @@ export async function apply(ctx) {
       return failure('The selected message was not found in this conversation.')
     }
     const controller = service(ctx, 'sessionController')
-    if (!controller) return failure('Session control is unavailable in this composition.')
+    if (!controller || typeof controller.forkSession !== 'function') {
+      return failure('Session control is unavailable in this composition.')
+    }
     let child
     try {
-      child = await controller.fork({ sessionId: agent.id, atSeq: eventSeq, origin: 'side' })
+      child = await controller.forkSession(agent.id, () => ({
+        cut: { kind: 'exact', seq: eventSeq },
+        meta: { origin: 'side', parentSession: agent.id },
+      }))
     } catch (error) {
       const existing = sessionIdAfterAttachFailure(error)
       if (existing !== undefined) return success(existing)
@@ -817,9 +834,9 @@ export async function apply(ctx) {
     const sourceModel = agent.model && typeof agent.model.current === 'function'
       ? agent.model.current()
       : undefined
+    const registry = service(ctx, 'workspaceRegistry')
     let workspace = currentWorkspace(ctx, agent)
     if (workspace === undefined && typeof cwd === 'string') {
-      const registry = service(ctx, 'workspaceRegistry')
       if (registry && typeof registry.resolveByPath === 'function') {
         try {
           workspace = await registry.resolveByPath(cwd)
@@ -828,7 +845,9 @@ export async function apply(ctx) {
         }
       }
     }
-    const needsDirectorySwitch = workspace !== undefined && typeof cwd === 'string' && workspace.path !== cwd
+    const workspaceDirectory = workspace === undefined ? undefined : workspaceMainDirectory(registry, workspace)
+    const needsDirectorySwitch = workspace !== undefined && typeof cwd === 'string'
+      && workspaceDirectory !== undefined && workspaceDirectory !== cwd
     const request = {}
     if (workspace !== undefined) request.workspaceId = workspace.id
     else if (typeof cwd === 'string') request.cwd = cwd

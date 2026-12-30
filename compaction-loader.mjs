@@ -15,6 +15,7 @@ const entries = new Map([
   ['@deepseek-ai/dsh-home-paths', path.join(modules, '@deepseek-ai', 'dsh-home-paths', 'lib', 'index.js')],
   ['@deepseek-ai/dsh-llm', path.join(modules, '@deepseek-ai', 'dsh-llm', 'lib', 'index.js')],
   ['@deepseek-ai/dsh-session', path.join(modules, '@deepseek-ai', 'dsh-session', 'lib', 'index.js')],
+  ['@deepseek-ai/dsh-token-meter/estimate', path.join(modules, '@deepseek-ai', 'dsh-token-meter', 'lib', 'types', 'estimate.js')],
   ['@deepseek-ai/dsh-util-values', path.join(modules, '@deepseek-ai', 'dsh-util-values', 'lib', 'index.js')],
   ['zod', path.join(profileDir, 'node_modules', 'zod', 'index.js')],
 ])
